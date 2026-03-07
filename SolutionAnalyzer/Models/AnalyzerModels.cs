@@ -28,6 +28,7 @@ internal sealed class ProjectAnalysisResult {
     public List<DiRegistrationInfo> DiRegistrations { get; } = [];
     public List<DiWrapperCandidateInfo> DiWrapperCandidates { get; } = [];
     public Dictionary<string, HashSet<string>> ClassDependencyMap { get; } = new(StringComparer.Ordinal);
+    public Dictionary<string, HashSet<string>> NamespaceDependencyMap { get; } = new(StringComparer.Ordinal);
 
     public bool ContainsFile(string fullPath) {
         var normalized = Path.GetFullPath(fullPath);

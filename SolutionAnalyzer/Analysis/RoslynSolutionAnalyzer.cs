@@ -134,6 +134,10 @@ internal sealed class RoslynSolutionAnalyzer {
                 foreach (var dep in fileResult.ClassDependencies) {
                     AddToMultiMap(projectResult.ClassDependencyMap, dep.ClassName, dep.DependencyTypeName);
                 }
+
+                foreach (var nsDep in GetNamespaceDependencies(fileResult)) {
+                    AddToMultiMap(projectResult.NamespaceDependencyMap, nsDep.SourceNamespace, nsDep.TargetNamespace);
+                }
             }
 
             foreach (var extraFile in EnumerateProjectLocalFiles(project.FilePath!)) {
@@ -530,5 +534,65 @@ internal sealed class RoslynSolutionAnalyzer {
                 AddDependencyType(arg, dependencies, ownerType);
             }
         }
+    }
+    private sealed record NamespaceDependency(string SourceNamespace, string TargetNamespace);
+    private static IEnumerable<NamespaceDependency> GetNamespaceDependencies(CodeFileAnalysisResult fileResult) {
+        if (fileResult.Namespaces.Count == 0) {
+            yield break;
+        }
+
+        foreach (var sourceNs in fileResult.Namespaces) {
+            var targets = new HashSet<string>(StringComparer.Ordinal);
+
+            // using を依存として扱う
+            foreach (var u in fileResult.UsingDirectives) {
+                if (string.IsNullOrWhiteSpace(u)) {
+                    continue;
+                }
+
+                if (string.Equals(u, sourceNs, StringComparison.Ordinal)) {
+                    continue;
+                }
+
+                targets.Add(u);
+            }
+
+            // クラス依存から namespace を逆算して依存として扱う
+            foreach (var dep in fileResult.ClassDependencies) {
+                var ns = TryGetNamespaceFromTypeName(dep.DependencyTypeName);
+                if (string.IsNullOrWhiteSpace(ns)) {
+                    continue;
+                }
+
+                if (string.Equals(ns, sourceNs, StringComparison.Ordinal)) {
+                    continue;
+                }
+
+                targets.Add(ns);
+            }
+
+            foreach (var target in targets.OrderBy(x => x)) {
+                yield return new NamespaceDependency(sourceNs, target);
+            }
+        }
+    }
+    private static string? TryGetNamespaceFromTypeName(string typeName) {
+        if (string.IsNullOrWhiteSpace(typeName)) {
+            return null;
+        }
+
+        // ジェネリック引数を落とす
+        var normalized = typeName;
+        var genericIndex = normalized.IndexOf('<');
+        if (genericIndex >= 0) {
+            normalized = normalized[..genericIndex];
+        }
+
+        var lastDot = normalized.LastIndexOf('.');
+        if (lastDot <= 0) {
+            return null;
+        }
+
+        return normalized[..lastDot];
     }
 }

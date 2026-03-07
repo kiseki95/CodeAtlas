@@ -131,6 +131,11 @@ internal static class MarkdownExporter {
         WriteMultiMap(sb, project.InheritanceMap);
 
         sb.AppendLine();
+        sb.AppendLine("## Namespace 依存マップ");
+        sb.AppendLine();
+        WriteMultiMap(sb, project.NamespaceDependencyMap);
+
+        sb.AppendLine();
         sb.AppendLine("## クラス依存マップ");
         sb.AppendLine();
         WriteMultiMap(sb, project.ClassDependencyMap);
