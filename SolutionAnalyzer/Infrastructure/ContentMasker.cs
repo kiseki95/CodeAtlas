@@ -41,9 +41,7 @@ internal static class ContentMasker {
             @"(?im)(?<![A-Za-z0-9._%+-])([A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,})(?![A-Za-z0-9._%+-])",
             "<MASKED:EMAIL>");
 
-        masked = Regex.Replace(masked,
-            @"(?im)\\\\[A-Za-z0-9._$ -]+\\[A-Za-z0-9._$\\ -]+",
-            "<MASKED:UNC_PATH>");
+        masked = MaskUncPaths(masked);
 
         masked = Regex.Replace(masked,
             @"(?im)\b(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)\b",
@@ -58,5 +56,16 @@ internal static class ContentMasker {
         }
 
         return masked;
+    }
+    private static string MaskUncPaths(string input) {
+        // JSONやC#文字列中で表現された UNC パスのみを対象にする
+        // 例:
+        // "\\\\server\\share\\path"
+        // @"\\server\share\path"
+        // 通常の C:\path は対象外
+        return Regex.Replace(
+            input,
+            @"\\\\\\\\[A-Za-z0-9._$ -]+\\\\[A-Za-z0-9._$ \-]+(?:\\\\[A-Za-z0-9._$ \-]+)*",
+            "<MASKED:UNC_PATH>");
     }
 }

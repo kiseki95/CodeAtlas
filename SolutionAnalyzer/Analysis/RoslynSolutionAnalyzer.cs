@@ -177,6 +177,10 @@ internal sealed class RoslynSolutionAnalyzer {
         }
 
         foreach (var iface in symbol.Interfaces) {
+            if (ShouldIgnoreInterface(iface)) {
+                continue;
+            }
+
             fileResult.InterfaceImplementations.Add(new InterfaceImplementationInfo(
                 iface.ToDisplayString(SymbolDisplayFormat.MinimallyQualifiedFormat),
                 symbol.Name));
@@ -391,4 +395,25 @@ internal sealed class RoslynSolutionAnalyzer {
     }
 
     private string GetRelativePath(string path) => Path.GetRelativePath(_solutionDir, path);
+    private static readonly HashSet<string> IgnoredInterfaceDisplayNames = new(StringComparer.Ordinal)
+{
+    "System.IEquatable<T>",
+    "System.Collections.IEnumerable",
+    "System.Collections.IAsyncEnumerable<T>",
+    "System.Collections.Generic.IEnumerable<T>",
+    "System.Collections.Generic.IReadOnlyCollection<T>",
+    "System.Collections.Generic.IReadOnlyList<T>",
+    "System.Runtime.Serialization.ISerializable"
+};
+
+    private static bool ShouldIgnoreInterface(INamedTypeSymbol iface) {
+        var original = iface.OriginalDefinition.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
+
+        // "global::System.IEquatable<T>" 形式になるので global:: を除去
+        if (original.StartsWith("global::", StringComparison.Ordinal)) {
+            original = original.Substring("global::".Length);
+        }
+
+        return IgnoredInterfaceDisplayNames.Contains(original);
+    }
 }
