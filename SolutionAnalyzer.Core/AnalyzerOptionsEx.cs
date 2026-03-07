@@ -1,11 +1,13 @@
 ﻿using SolutionAnalyzer.Models;
 
-namespace SolutionAnalyzer;
+namespace SolutionAnalyzer.Core;
 
 internal sealed class AnalyzerOptionsEx {
     public int MaxCharsPerChunk { get; set; } = 120_000;
     public bool UseGitIgnore { get; set; } = true;
     public bool MaskSecrets { get; set; } = true;
+
+    public string? AdditionalReviewRequirements { get; set; }
 
     public HashSet<string> IncludeExtensions { get; } = new(StringComparer.OrdinalIgnoreCase);
     public HashSet<string> CodeExtensions { get; } = new(StringComparer.OrdinalIgnoreCase);

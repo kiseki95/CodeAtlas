@@ -1,5 +1,6 @@
 ﻿using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
+using SolutionAnalyzer.Core;
 using SolutionAnalyzer.Infrastructure;
 using SolutionAnalyzer.Models;
 
@@ -36,7 +37,7 @@ internal sealed class RoslynSolutionAnalyzer {
         _solution = solution;
         _solutionPath = solutionPath;
         _solutionDir = Path.GetDirectoryName(solutionPath)
-            ?? throw new InvalidOperationException("ソリューションディレクトリを取得できない。");
+            ?? throw new InvalidOperationException("ソリューションディレクトリを取得できません");
         _options = options;
         _gitIgnoreMatcher = GitIgnoreMatcher.Load(
             Path.Combine(_solutionDir, ".gitignore"),

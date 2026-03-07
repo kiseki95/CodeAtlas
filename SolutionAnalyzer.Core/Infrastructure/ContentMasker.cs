@@ -1,4 +1,5 @@
-﻿using System.Text.RegularExpressions;
+﻿using SolutionAnalyzer.Core;
+using System.Text.RegularExpressions;
 
 namespace SolutionAnalyzer.Infrastructure;
 

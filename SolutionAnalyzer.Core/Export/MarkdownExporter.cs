@@ -1,4 +1,5 @@
-﻿using SolutionAnalyzer.Infrastructure;
+﻿using SolutionAnalyzer.Core;
+using SolutionAnalyzer.Infrastructure;
 using SolutionAnalyzer.Models;
 using System.Text;
 
