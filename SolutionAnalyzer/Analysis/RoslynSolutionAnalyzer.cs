@@ -11,6 +11,26 @@ internal sealed class RoslynSolutionAnalyzer {
     private readonly string _solutionDir;
     private readonly AnalyzerOptionsEx _options;
     private readonly GitIgnoreMatcher _gitIgnoreMatcher;
+    private static readonly HashSet<string> IgnoredDependencyTypeNames = new(StringComparer.Ordinal)
+{
+    "string",
+    "bool",
+    "byte",
+    "char",
+    "short",
+    "int",
+    "long",
+    "float",
+    "double",
+    "decimal",
+    "object",
+    "void",
+    "Task",
+    "Task<T>",
+    "ValueTask",
+    "ValueTask<T>",
+    "CancellationToken"
+};
 
     public RoslynSolutionAnalyzer(Solution solution, string solutionPath, AnalyzerOptionsEx options) {
         _solution = solution;
@@ -110,6 +130,10 @@ internal sealed class RoslynSolutionAnalyzer {
                 foreach (var wrapper in fileResult.DiWrapperCandidates) {
                     projectResult.DiWrapperCandidates.Add(wrapper);
                 }
+
+                foreach (var dep in fileResult.ClassDependencies) {
+                    AddToMultiMap(projectResult.ClassDependencyMap, dep.ClassName, dep.DependencyTypeName);
+                }
             }
 
             foreach (var extraFile in EnumerateProjectLocalFiles(project.FilePath!)) {
@@ -152,17 +176,23 @@ internal sealed class RoslynSolutionAnalyzer {
             }
         }
 
-        foreach (var classDecl in root.DescendantNodes().OfType<ClassDeclarationSyntax>()) {
-            AnalyzeType(classDecl, semanticModel, fileResult);
-            AnalyzeDiWrapperCandidate(classDecl, semanticModel, fileResult);
-        }
-
         foreach (var recordDecl in root.DescendantNodes().OfType<RecordDeclarationSyntax>()) {
             AnalyzeType(recordDecl, semanticModel, fileResult);
         }
 
         foreach (var invocation in root.DescendantNodes().OfType<InvocationExpressionSyntax>()) {
             AnalyzeDiRegistration(invocation, semanticModel, fileResult);
+        }
+
+        foreach (var classDecl in root.DescendantNodes().OfType<ClassDeclarationSyntax>()) {
+            AnalyzeType(classDecl, semanticModel, fileResult);
+            AnalyzeDiWrapperCandidate(classDecl, semanticModel, fileResult);
+            AnalyzeClassDependencies(classDecl, semanticModel, fileResult);
+        }
+
+        foreach (var recordDecl in root.DescendantNodes().OfType<RecordDeclarationSyntax>()) {
+            AnalyzeType(recordDecl, semanticModel, fileResult);
+            AnalyzeClassDependencies(recordDecl, semanticModel, fileResult);
         }
 
         return fileResult;
@@ -182,14 +212,14 @@ internal sealed class RoslynSolutionAnalyzer {
             }
 
             fileResult.InterfaceImplementations.Add(new InterfaceImplementationInfo(
-                iface.ToDisplayString(SymbolDisplayFormat.MinimallyQualifiedFormat),
+                iface.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat),
                 symbol.Name));
         }
 
         var baseType = symbol.BaseType;
         if (baseType is not null && baseType.SpecialType != SpecialType.System_Object) {
             fileResult.Inheritances.Add(new InheritanceInfo(
-                baseType.ToDisplayString(SymbolDisplayFormat.MinimallyQualifiedFormat),
+                baseType.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat),
                 symbol.Name));
         }
     }
@@ -221,7 +251,7 @@ internal sealed class RoslynSolutionAnalyzer {
 
             var line = method.SyntaxTree.GetLineSpan(method.Identifier.Span).StartLinePosition.Line + 1;
             fileResult.DiWrapperCandidates.Add(new DiWrapperCandidateInfo(
-                methodSymbol.ContainingType?.ToDisplayString(SymbolDisplayFormat.MinimallyQualifiedFormat) ?? "(global)",
+                methodSymbol.ContainingType?.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat) ?? "(global)",
                 methodSymbol.Name,
                 fileResult.FileName,
                 line,
@@ -252,11 +282,11 @@ internal sealed class RoslynSolutionAnalyzer {
         var kind = $"{containingType}.{methodName}";
 
         if (methodSymbol.TypeArguments.Length >= 1) {
-            serviceType = methodSymbol.TypeArguments[0].ToDisplayString(SymbolDisplayFormat.MinimallyQualifiedFormat);
+            serviceType = methodSymbol.TypeArguments[0].ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
         }
 
         if (methodSymbol.TypeArguments.Length >= 2) {
-            implementationType = methodSymbol.TypeArguments[1].ToDisplayString(SymbolDisplayFormat.MinimallyQualifiedFormat);
+            implementationType = methodSymbol.TypeArguments[1].ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
         }
 
         if (serviceType is null && invocation.ArgumentList.Arguments.Count >= 1) {
@@ -278,11 +308,11 @@ internal sealed class RoslynSolutionAnalyzer {
                         kind += $" -> {nestedType}.{nestedSymbol.Name}";
 
                         if (nestedSymbol.TypeArguments.Length >= 1) {
-                            serviceType ??= nestedSymbol.TypeArguments[0].ToDisplayString(SymbolDisplayFormat.MinimallyQualifiedFormat);
+                            serviceType ??= nestedSymbol.TypeArguments[0].ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
                         }
 
                         if (nestedSymbol.TypeArguments.Length >= 2) {
-                            implementationType ??= nestedSymbol.TypeArguments[1].ToDisplayString(SymbolDisplayFormat.MinimallyQualifiedFormat);
+                            implementationType ??= nestedSymbol.TypeArguments[1].ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
                         }
 
                         if (serviceType is null && firstArg.ArgumentList.Arguments.Count >= 1) {
@@ -324,13 +354,13 @@ internal sealed class RoslynSolutionAnalyzer {
 
     private static string? TryResolveTypeLikeArgument(ArgumentSyntax argument, SemanticModel model) {
         if (argument.Expression is TypeOfExpressionSyntax typeOfExpr) {
-            return model.GetTypeInfo(typeOfExpr.Type).Type?.ToDisplayString(SymbolDisplayFormat.MinimallyQualifiedFormat)
+            return model.GetTypeInfo(typeOfExpr.Type).Type?.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat)
                    ?? typeOfExpr.Type.ToString();
         }
 
         var typeInfo = model.GetTypeInfo(argument.Expression);
         if (typeInfo.Type is not null) {
-            return typeInfo.Type.ToDisplayString(SymbolDisplayFormat.MinimallyQualifiedFormat);
+            return typeInfo.Type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
         }
 
         return argument.Expression.ToString();
@@ -415,5 +445,90 @@ internal sealed class RoslynSolutionAnalyzer {
         }
 
         return IgnoredInterfaceDisplayNames.Contains(original);
+    }
+    private static void AnalyzeClassDependencies(TypeDeclarationSyntax typeDecl, SemanticModel semanticModel, CodeFileAnalysisResult fileResult) {
+        if (semanticModel.GetDeclaredSymbol(typeDecl) is not INamedTypeSymbol typeSymbol) {
+            return;
+        }
+
+        var className = typeSymbol.Name;
+        var dependencies = new HashSet<string>(StringComparer.Ordinal);
+
+        // フィールド型
+        foreach (var field in typeDecl.DescendantNodes().OfType<FieldDeclarationSyntax>()) {
+            var type = semanticModel.GetTypeInfo(field.Declaration.Type).Type;
+            AddDependencyType(type, dependencies, typeSymbol);
+        }
+
+        // プロパティ型
+        foreach (var prop in typeDecl.DescendantNodes().OfType<PropertyDeclarationSyntax>()) {
+            var type = semanticModel.GetTypeInfo(prop.Type).Type;
+            AddDependencyType(type, dependencies, typeSymbol);
+        }
+
+        // コンストラクタ引数
+        foreach (var ctor in typeDecl.DescendantNodes().OfType<ConstructorDeclarationSyntax>()) {
+            foreach (var param in ctor.ParameterList.Parameters) {
+                var type = semanticModel.GetTypeInfo(param.Type!).Type;
+                AddDependencyType(type, dependencies, typeSymbol);
+            }
+        }
+
+        // メソッド引数・戻り値
+        foreach (var method in typeDecl.DescendantNodes().OfType<MethodDeclarationSyntax>()) {
+            var returnType = semanticModel.GetTypeInfo(method.ReturnType).Type;
+            AddDependencyType(returnType, dependencies, typeSymbol);
+
+            foreach (var param in method.ParameterList.Parameters) {
+                var type = semanticModel.GetTypeInfo(param.Type!).Type;
+                AddDependencyType(type, dependencies, typeSymbol);
+            }
+        }
+
+        // new している型
+        foreach (var creation in typeDecl.DescendantNodes().OfType<ObjectCreationExpressionSyntax>()) {
+            var type = semanticModel.GetTypeInfo(creation).Type;
+            AddDependencyType(type, dependencies, typeSymbol);
+        }
+
+        foreach (var dep in dependencies.OrderBy(x => x)) {
+            fileResult.ClassDependencies.Add(new ClassDependencyInfo(className, dep));
+        }
+    }
+    private static void AddDependencyType(ITypeSymbol? typeSymbol, HashSet<string> dependencies, INamedTypeSymbol ownerType) {
+        if (typeSymbol is null) {
+            return;
+        }
+
+        if (typeSymbol is IArrayTypeSymbol arrayType) {
+            AddDependencyType(arrayType.ElementType, dependencies, ownerType);
+            return;
+        }
+
+        var display = typeSymbol.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat).Replace("global::", "");
+        if (string.IsNullOrWhiteSpace(display)) {
+            return;
+        }
+
+        if (display == ownerType.Name) {
+            return;
+        }
+
+        if (IgnoredDependencyTypeNames.Contains(display)) {
+            return;
+        }
+
+        if (typeSymbol.ContainingNamespace?.ToDisplayString().StartsWith("System", StringComparison.Ordinal) == true) {
+            // System系を全部落としたいならここで return
+            // 今回は Task / CancellationToken など既知ノイズだけ除外し、それ以外は残す
+        }
+
+        dependencies.Add(display);
+
+        if (typeSymbol is INamedTypeSymbol named && named.IsGenericType) {
+            foreach (var arg in named.TypeArguments) {
+                AddDependencyType(arg, dependencies, ownerType);
+            }
+        }
     }
 }

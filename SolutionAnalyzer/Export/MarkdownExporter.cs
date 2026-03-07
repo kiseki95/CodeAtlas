@@ -131,6 +131,11 @@ internal static class MarkdownExporter {
         WriteMultiMap(sb, project.InheritanceMap);
 
         sb.AppendLine();
+        sb.AppendLine("## クラス依存マップ");
+        sb.AppendLine();
+        WriteMultiMap(sb, project.ClassDependencyMap);
+
+        sb.AppendLine();
         sb.AppendLine("## DI 登録候補");
         sb.AppendLine();
         if (project.DiRegistrations.Count == 0) {

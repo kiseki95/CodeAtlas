@@ -1,4 +1,6 @@
-﻿namespace SolutionAnalyzer.Models;
+﻿using static SolutionAnalyzer.Models.ProjectAnalysisResult;
+
+namespace SolutionAnalyzer.Models;
 
 internal sealed class SolutionAnalysisResult {
     public string SolutionName { get; set; } = "";
@@ -25,6 +27,7 @@ internal sealed class ProjectAnalysisResult {
 
     public List<DiRegistrationInfo> DiRegistrations { get; } = [];
     public List<DiWrapperCandidateInfo> DiWrapperCandidates { get; } = [];
+    public Dictionary<string, HashSet<string>> ClassDependencyMap { get; } = new(StringComparer.Ordinal);
 
     public bool ContainsFile(string fullPath) {
         var normalized = Path.GetFullPath(fullPath);
@@ -33,6 +36,8 @@ internal sealed class ProjectAnalysisResult {
                || NonCodeFiles.Any(x => string.Equals(x.FilePath, normalized, StringComparison.OrdinalIgnoreCase));
     }
 }
+
+internal sealed record ClassDependencyInfo(string ClassName, string DependencyTypeName);
 
 internal sealed class CodeFileAnalysisResult {
     public string FilePath { get; set; } = "";
@@ -46,6 +51,7 @@ internal sealed class CodeFileAnalysisResult {
     public List<InheritanceInfo> Inheritances { get; } = [];
     public List<DiRegistrationInfo> DiRegistrations { get; } = [];
     public List<DiWrapperCandidateInfo> DiWrapperCandidates { get; } = [];
+    public List<ClassDependencyInfo> ClassDependencies { get; } = [];
 }
 
 internal sealed class NonCodeFileAnalysisResult {
