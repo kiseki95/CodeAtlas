@@ -1,0 +1,8 @@
+{
+  "profiles": {
+    "SolutionAnalyzer": {
+      "commandName": "Project",
+      "commandLineArgs": "\"C:\\Users\\kisek\\source\\repos\\SolutionAnalyzer\\SolutionAnalyzer.sln\"\r\n\"C:\\Users\\Kisek\\Downloads\""
+    }
+  }
+}

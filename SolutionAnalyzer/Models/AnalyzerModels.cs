@@ -1,0 +1,68 @@
+﻿namespace SolutionAnalyzer.Models;
+
+internal sealed class SolutionAnalysisResult {
+    public string SolutionName { get; set; } = "";
+    public string SolutionPath { get; set; } = "";
+    public List<ProjectAnalysisResult> Projects { get; } = [];
+    public List<DependencyViolation> DependencyViolations { get; } = [];
+    public List<NonCodeFileAnalysisResult> SolutionLevelFiles { get; } = [];
+}
+
+internal sealed class ProjectAnalysisResult {
+    public string ProjectName { get; set; } = "";
+    public string ProjectPath { get; set; } = "";
+    public string RelativeProjectPath { get; set; } = "";
+    public string? LayerName { get; set; }
+
+    public List<string> ProjectReferences { get; } = [];
+    public List<CodeFileAnalysisResult> CodeFiles { get; } = [];
+    public List<NonCodeFileAnalysisResult> NonCodeFiles { get; } = [];
+
+    public Dictionary<string, HashSet<string>> NamespaceMap { get; } = new(StringComparer.Ordinal);
+    public Dictionary<string, int> UsingCounts { get; } = new(StringComparer.Ordinal);
+    public Dictionary<string, HashSet<string>> InterfaceMap { get; } = new(StringComparer.Ordinal);
+    public Dictionary<string, HashSet<string>> InheritanceMap { get; } = new(StringComparer.Ordinal);
+
+    public List<DiRegistrationInfo> DiRegistrations { get; } = [];
+    public List<DiWrapperCandidateInfo> DiWrapperCandidates { get; } = [];
+
+    public bool ContainsFile(string fullPath) {
+        var normalized = Path.GetFullPath(fullPath);
+
+        return CodeFiles.Any(x => string.Equals(x.FilePath, normalized, StringComparison.OrdinalIgnoreCase))
+               || NonCodeFiles.Any(x => string.Equals(x.FilePath, normalized, StringComparison.OrdinalIgnoreCase));
+    }
+}
+
+internal sealed class CodeFileAnalysisResult {
+    public string FilePath { get; set; } = "";
+    public string RelativeFilePath { get; set; } = "";
+    public string FileName { get; set; } = "";
+    public string SourceCode { get; set; } = "";
+
+    public HashSet<string> Namespaces { get; } = new(StringComparer.Ordinal);
+    public HashSet<string> UsingDirectives { get; } = new(StringComparer.Ordinal);
+    public List<InterfaceImplementationInfo> InterfaceImplementations { get; } = [];
+    public List<InheritanceInfo> Inheritances { get; } = [];
+    public List<DiRegistrationInfo> DiRegistrations { get; } = [];
+    public List<DiWrapperCandidateInfo> DiWrapperCandidates { get; } = [];
+}
+
+internal sealed class NonCodeFileAnalysisResult {
+    public string FilePath { get; set; } = "";
+    public string RelativeFilePath { get; set; } = "";
+    public string FileName { get; set; } = "";
+    public string Content { get; set; } = "";
+}
+
+internal sealed record InterfaceImplementationInfo(string InterfaceName, string ImplementationName);
+internal sealed record InheritanceInfo(string BaseTypeName, string DerivedTypeName);
+internal sealed record DependencyViolation(string FromProject, string FromLayer, string ToProject, string ToLayer);
+internal sealed record DiWrapperCandidateInfo(string ContainingType, string MethodName, string FileName, int LineNumber, string DisplayName);
+internal sealed record DiRegistrationInfo(
+    string Kind,
+    string ServiceType,
+    string? ImplementationType,
+    string FileName,
+    int LineNumber,
+    string RawText);

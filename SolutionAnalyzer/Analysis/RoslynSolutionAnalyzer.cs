@@ -1,0 +1,394 @@
+﻿using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp.Syntax;
+using SolutionAnalyzer.Infrastructure;
+using SolutionAnalyzer.Models;
+
+namespace SolutionAnalyzer.Analysis;
+
+internal sealed class RoslynSolutionAnalyzer {
+    private readonly Solution _solution;
+    private readonly string _solutionPath;
+    private readonly string _solutionDir;
+    private readonly AnalyzerOptionsEx _options;
+    private readonly GitIgnoreMatcher _gitIgnoreMatcher;
+
+    public RoslynSolutionAnalyzer(Solution solution, string solutionPath, AnalyzerOptionsEx options) {
+        _solution = solution;
+        _solutionPath = solutionPath;
+        _solutionDir = Path.GetDirectoryName(solutionPath)
+            ?? throw new InvalidOperationException("ソリューションディレクトリを取得できない。");
+        _options = options;
+        _gitIgnoreMatcher = GitIgnoreMatcher.Load(
+            Path.Combine(_solutionDir, ".gitignore"),
+            _solutionDir,
+            options.UseGitIgnore);
+    }
+
+    public async Task<SolutionAnalysisResult> AnalyzeAsync() {
+        var result = new SolutionAnalysisResult {
+            SolutionName = Path.GetFileName(_solutionPath),
+            SolutionPath = _solutionPath
+        };
+
+        if (ShouldIncludeFile(_solutionPath)) {
+            result.SolutionLevelFiles.Add(CreateNonCodeFileResult(_solutionPath));
+        }
+
+        foreach (var project in _solution.Projects.OrderBy(p => p.Name)) {
+            if (project.FilePath is null) {
+                continue;
+            }
+
+            var projectPath = Path.GetFullPath(project.FilePath);
+            if (!ShouldIncludeFile(projectPath)) {
+                continue;
+            }
+
+            var projectResult = new ProjectAnalysisResult {
+                ProjectName = project.Name,
+                ProjectPath = projectPath,
+                RelativeProjectPath = GetRelativePath(projectPath),
+                LayerName = Layering.DetectLayer(project.Name, _options.LayerRules)
+            };
+
+            projectResult.NonCodeFiles.Add(CreateNonCodeFileResult(projectPath));
+
+            foreach (var reference in project.ProjectReferences) {
+                var referencedProject = _solution.GetProject(reference.ProjectId);
+                if (referencedProject is not null) {
+                    projectResult.ProjectReferences.Add(referencedProject.Name);
+                }
+            }
+
+            foreach (var document in project.Documents.OrderBy(d => d.FilePath)) {
+                if (document.FilePath is null) {
+                    continue;
+                }
+
+                var filePath = Path.GetFullPath(document.FilePath);
+                if (!ShouldIncludeFile(filePath)) {
+                    continue;
+                }
+
+                var ext = Path.GetExtension(filePath);
+                if (!_options.CodeExtensions.Contains(ext)) {
+                    projectResult.NonCodeFiles.Add(CreateNonCodeFileResult(filePath));
+                    continue;
+                }
+
+                var syntaxRoot = await document.GetSyntaxRootAsync();
+                var semanticModel = await document.GetSemanticModelAsync();
+
+                if (syntaxRoot is null || semanticModel is null) {
+                    continue;
+                }
+
+                var fileResult = AnalyzeCodeDocument(document, syntaxRoot, semanticModel);
+                projectResult.CodeFiles.Add(fileResult);
+
+                foreach (var ns in fileResult.Namespaces) {
+                    AddToMultiMap(projectResult.NamespaceMap, ns, fileResult.FileName);
+                }
+
+                foreach (var u in fileResult.UsingDirectives) {
+                    projectResult.UsingCounts.TryGetValue(u, out var count);
+                    projectResult.UsingCounts[u] = count + 1;
+                }
+
+                foreach (var impl in fileResult.InterfaceImplementations) {
+                    AddToMultiMap(projectResult.InterfaceMap, impl.InterfaceName, impl.ImplementationName);
+                }
+
+                foreach (var inh in fileResult.Inheritances) {
+                    AddToMultiMap(projectResult.InheritanceMap, inh.BaseTypeName, inh.DerivedTypeName);
+                }
+
+                foreach (var di in fileResult.DiRegistrations) {
+                    projectResult.DiRegistrations.Add(di);
+                }
+
+                foreach (var wrapper in fileResult.DiWrapperCandidates) {
+                    projectResult.DiWrapperCandidates.Add(wrapper);
+                }
+            }
+
+            foreach (var extraFile in EnumerateProjectLocalFiles(project.FilePath!)) {
+                if (projectResult.ContainsFile(extraFile)) {
+                    continue;
+                }
+
+                projectResult.NonCodeFiles.Add(CreateNonCodeFileResult(extraFile));
+            }
+
+            result.Projects.Add(projectResult);
+        }
+
+        result.DependencyViolations.AddRange(
+            Layering.ValidateProjectDependencies(result.Projects, _options.LayerRules));
+
+        return result;
+    }
+
+    private CodeFileAnalysisResult AnalyzeCodeDocument(Document document, SyntaxNode root, SemanticModel semanticModel) {
+        var filePath = Path.GetFullPath(document.FilePath!);
+        var fileResult = new CodeFileAnalysisResult {
+            FilePath = filePath,
+            RelativeFilePath = GetRelativePath(filePath),
+            FileName = Path.GetFileName(filePath),
+            SourceCode = File.ReadAllText(filePath)
+        };
+
+        foreach (var usingDirective in root.DescendantNodes().OfType<UsingDirectiveSyntax>()) {
+            var ns = usingDirective.Name?.ToString();
+            if (!string.IsNullOrWhiteSpace(ns)) {
+                fileResult.UsingDirectives.Add(ns);
+            }
+        }
+
+        foreach (var namespaceDecl in root.DescendantNodes().OfType<BaseNamespaceDeclarationSyntax>()) {
+            var ns = namespaceDecl.Name.ToString();
+            if (!string.IsNullOrWhiteSpace(ns)) {
+                fileResult.Namespaces.Add(ns);
+            }
+        }
+
+        foreach (var classDecl in root.DescendantNodes().OfType<ClassDeclarationSyntax>()) {
+            AnalyzeType(classDecl, semanticModel, fileResult);
+            AnalyzeDiWrapperCandidate(classDecl, semanticModel, fileResult);
+        }
+
+        foreach (var recordDecl in root.DescendantNodes().OfType<RecordDeclarationSyntax>()) {
+            AnalyzeType(recordDecl, semanticModel, fileResult);
+        }
+
+        foreach (var invocation in root.DescendantNodes().OfType<InvocationExpressionSyntax>()) {
+            AnalyzeDiRegistration(invocation, semanticModel, fileResult);
+        }
+
+        return fileResult;
+    }
+
+    private static void AnalyzeType(
+        TypeDeclarationSyntax typeDecl,
+        SemanticModel semanticModel,
+        CodeFileAnalysisResult fileResult) {
+        if (semanticModel.GetDeclaredSymbol(typeDecl) is not INamedTypeSymbol symbol) {
+            return;
+        }
+
+        foreach (var iface in symbol.Interfaces) {
+            fileResult.InterfaceImplementations.Add(new InterfaceImplementationInfo(
+                iface.ToDisplayString(SymbolDisplayFormat.MinimallyQualifiedFormat),
+                symbol.Name));
+        }
+
+        var baseType = symbol.BaseType;
+        if (baseType is not null && baseType.SpecialType != SpecialType.System_Object) {
+            fileResult.Inheritances.Add(new InheritanceInfo(
+                baseType.ToDisplayString(SymbolDisplayFormat.MinimallyQualifiedFormat),
+                symbol.Name));
+        }
+    }
+
+    private void AnalyzeDiWrapperCandidate(ClassDeclarationSyntax classDecl, SemanticModel semanticModel, CodeFileAnalysisResult fileResult) {
+        foreach (var method in classDecl.DescendantNodes().OfType<MethodDeclarationSyntax>()) {
+            if (semanticModel.GetDeclaredSymbol(method) is not IMethodSymbol methodSymbol) {
+                continue;
+            }
+
+            var hasServiceCollectionParam = methodSymbol.Parameters.Any(p =>
+                p.Type.ToDisplayString() is "Microsoft.Extensions.DependencyInjection.IServiceCollection" or "IServiceCollection");
+
+            if (!hasServiceCollectionParam) {
+                continue;
+            }
+
+            var containsDiCall = method.DescendantNodes().OfType<InvocationExpressionSyntax>().Any(inv => {
+                if (semanticModel.GetSymbolInfo(inv).Symbol is not IMethodSymbol symbol) {
+                    return false;
+                }
+
+                return IsDiMethod(symbol.Name, symbol.ContainingType?.ToDisplayString() ?? "");
+            });
+
+            if (!containsDiCall) {
+                continue;
+            }
+
+            var line = method.SyntaxTree.GetLineSpan(method.Identifier.Span).StartLinePosition.Line + 1;
+            fileResult.DiWrapperCandidates.Add(new DiWrapperCandidateInfo(
+                methodSymbol.ContainingType?.ToDisplayString(SymbolDisplayFormat.MinimallyQualifiedFormat) ?? "(global)",
+                methodSymbol.Name,
+                fileResult.FileName,
+                line,
+                method.Identifier.Text));
+        }
+    }
+
+    private static void AnalyzeDiRegistration(InvocationExpressionSyntax invocation, SemanticModel semanticModel, CodeFileAnalysisResult fileResult) {
+        var symbolInfo = semanticModel.GetSymbolInfo(invocation);
+        var methodSymbol = symbolInfo.Symbol as IMethodSymbol ?? symbolInfo.CandidateSymbols.OfType<IMethodSymbol>().FirstOrDefault();
+
+        if (methodSymbol is null) {
+            return;
+        }
+
+        var methodName = methodSymbol.Name;
+        var containingType = methodSymbol.ContainingType?.ToDisplayString() ?? "";
+
+        if (!IsDiMethod(methodName, containingType)) {
+            return;
+        }
+
+        var line = invocation.SyntaxTree.GetLineSpan(invocation.Span).StartLinePosition.Line + 1;
+        var raw = invocation.ToString();
+
+        string? serviceType = null;
+        string? implementationType = null;
+        var kind = $"{containingType}.{methodName}";
+
+        if (methodSymbol.TypeArguments.Length >= 1) {
+            serviceType = methodSymbol.TypeArguments[0].ToDisplayString(SymbolDisplayFormat.MinimallyQualifiedFormat);
+        }
+
+        if (methodSymbol.TypeArguments.Length >= 2) {
+            implementationType = methodSymbol.TypeArguments[1].ToDisplayString(SymbolDisplayFormat.MinimallyQualifiedFormat);
+        }
+
+        if (serviceType is null && invocation.ArgumentList.Arguments.Count >= 1) {
+            serviceType = TryResolveTypeLikeArgument(invocation.ArgumentList.Arguments[0], semanticModel);
+        }
+
+        if (implementationType is null && invocation.ArgumentList.Arguments.Count >= 2) {
+            implementationType = TryResolveTypeLikeArgument(invocation.ArgumentList.Arguments[1], semanticModel);
+        }
+
+        if ((methodName == "Add" || methodName.StartsWith("TryAdd", StringComparison.Ordinal)) &&
+            invocation.ArgumentList.Arguments.Count >= 1) {
+            var firstArg = invocation.ArgumentList.Arguments[0].Expression as InvocationExpressionSyntax;
+            if (firstArg is not null) {
+                var nestedSymbol = semanticModel.GetSymbolInfo(firstArg).Symbol as IMethodSymbol;
+                if (nestedSymbol is not null) {
+                    var nestedType = nestedSymbol.ContainingType?.ToDisplayString() ?? "";
+                    if (nestedType.EndsWith("ServiceDescriptor", StringComparison.Ordinal)) {
+                        kind += $" -> {nestedType}.{nestedSymbol.Name}";
+
+                        if (nestedSymbol.TypeArguments.Length >= 1) {
+                            serviceType ??= nestedSymbol.TypeArguments[0].ToDisplayString(SymbolDisplayFormat.MinimallyQualifiedFormat);
+                        }
+
+                        if (nestedSymbol.TypeArguments.Length >= 2) {
+                            implementationType ??= nestedSymbol.TypeArguments[1].ToDisplayString(SymbolDisplayFormat.MinimallyQualifiedFormat);
+                        }
+
+                        if (serviceType is null && firstArg.ArgumentList.Arguments.Count >= 1) {
+                            serviceType = TryResolveTypeLikeArgument(firstArg.ArgumentList.Arguments[0], semanticModel);
+                        }
+
+                        if (implementationType is null && firstArg.ArgumentList.Arguments.Count >= 2) {
+                            implementationType = TryResolveTypeLikeArgument(firstArg.ArgumentList.Arguments[1], semanticModel);
+                        }
+                    }
+                }
+            }
+        }
+
+        fileResult.DiRegistrations.Add(new DiRegistrationInfo(
+            kind,
+            serviceType ?? "(unknown)",
+            implementationType,
+            fileResult.FileName,
+            line,
+            raw));
+    }
+
+    private static bool IsDiMethod(string methodName, string containingType) {
+        if (containingType.Contains("Microsoft.Extensions.DependencyInjection", StringComparison.Ordinal)) {
+            return methodName is
+                "AddSingleton" or "AddScoped" or "AddTransient" or
+                "TryAddSingleton" or "TryAddScoped" or "TryAddTransient" or
+                "Add" or
+                "Singleton" or "Scoped" or "Transient";
+        }
+
+        if (containingType.Contains("Unity", StringComparison.Ordinal)) {
+            return methodName is "RegisterType" or "RegisterInstance";
+        }
+
+        return false;
+    }
+
+    private static string? TryResolveTypeLikeArgument(ArgumentSyntax argument, SemanticModel model) {
+        if (argument.Expression is TypeOfExpressionSyntax typeOfExpr) {
+            return model.GetTypeInfo(typeOfExpr.Type).Type?.ToDisplayString(SymbolDisplayFormat.MinimallyQualifiedFormat)
+                   ?? typeOfExpr.Type.ToString();
+        }
+
+        var typeInfo = model.GetTypeInfo(argument.Expression);
+        if (typeInfo.Type is not null) {
+            return typeInfo.Type.ToDisplayString(SymbolDisplayFormat.MinimallyQualifiedFormat);
+        }
+
+        return argument.Expression.ToString();
+    }
+
+    private IEnumerable<string> EnumerateProjectLocalFiles(string projectPath) {
+        var projectDir = Path.GetDirectoryName(projectPath);
+        if (projectDir is null || !Directory.Exists(projectDir)) {
+            yield break;
+        }
+
+        foreach (var file in Directory.EnumerateFiles(projectDir, "*", SearchOption.AllDirectories)) {
+            var full = Path.GetFullPath(file);
+            if (!ShouldIncludeFile(full)) {
+                continue;
+            }
+
+            yield return full;
+        }
+    }
+
+    private NonCodeFileAnalysisResult CreateNonCodeFileResult(string filePath) {
+        var full = Path.GetFullPath(filePath);
+        return new NonCodeFileAnalysisResult {
+            FilePath = full,
+            RelativeFilePath = GetRelativePath(full),
+            FileName = Path.GetFileName(full),
+            Content = File.ReadAllText(full)
+        };
+    }
+
+    private bool ShouldIncludeFile(string filePath) {
+        var full = Path.GetFullPath(filePath);
+        var ext = Path.GetExtension(full);
+
+        if (!_options.IncludeExtensions.Contains(ext)) {
+            return false;
+        }
+
+        if (PathRules.IsExcludedDirectory(full, _options.ExcludeDirectories)) {
+            return false;
+        }
+
+        if (PathRules.IsExcludedFilePattern(Path.GetFileName(full), _options.ExcludeFilePatterns)) {
+            return false;
+        }
+
+        if (_gitIgnoreMatcher.IsIgnored(full)) {
+            return false;
+        }
+
+        return true;
+    }
+
+    private static void AddToMultiMap(Dictionary<string, HashSet<string>> map, string key, string value) {
+        if (!map.TryGetValue(key, out var set)) {
+            set = new HashSet<string>(StringComparer.Ordinal);
+            map[key] = set;
+        }
+
+        set.Add(value);
+    }
+
+    private string GetRelativePath(string path) => Path.GetRelativePath(_solutionDir, path);
+}
