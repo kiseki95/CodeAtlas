@@ -1,0 +1,8 @@
+{
+  "profiles": {
+    "CodeAtlas": {
+      "commandName": "Project",
+      "commandLineArgs": "\"C:\\Users\\kisek\\source\\repos\\CodeAtlas\\CodeAtlas.sln\"\r\n\"C:\\Users\\Kisek\\Downloads\""
+    }
+  }
+}
