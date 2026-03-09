@@ -175,7 +175,7 @@ Each exporter follows the **single responsibility principle**.
 
 Clone the repository
 
-    git clone https://github.com/kiseki95/CodeAtlas.git
+git clone https://github.com/kiseki95/CodeAtlas.git
 
 ------------------------------------------------------------------------
 
@@ -185,5 +185,4 @@ MIT License
 
 Copyright (c) 2026 Kiseki Watanabe
 
-This project is licensed under the MIT License --- see the LICENSE file
-for details.
+This project is licensed under the MIT License - see the LICENSE file for details.
