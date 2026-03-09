@@ -8,10 +8,7 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <Folder Include="Analysis\" />
-    <Folder Include="Export\" />
-    <Folder Include="Infrastructure\" />
-    <Folder Include="Models\" />
+    <ProjectReference Include="..\CodeAtlas.Core\CodeAtlas.Core.csproj" />
   </ItemGroup>
 
 </Project>
