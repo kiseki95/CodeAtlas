@@ -15,6 +15,10 @@ Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "ソリューション項目
 		README.md = README.md
 	EndProjectSection
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "TokenAwareDictionaryCompression", "..\TokenAwareDictionaryCompression\TokenAwareDictionaryCompression\TokenAwareDictionaryCompression.csproj", "{D0B54D26-95FB-45EC-AD37-6299C0244954}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "TokenAwareDictionaryCompression.CSharp", "..\TokenAwareDictionaryCompression\TokenAwareDictionaryCompression.CSharp\TokenAwareDictionaryCompression.CSharp.csproj", "{6413A363-E6C1-757D-8B9D-5FF6999CCACD}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -33,6 +37,14 @@ Global
 		{28998A56-54C9-4C99-9D17-B20E838B1D09}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{28998A56-54C9-4C99-9D17-B20E838B1D09}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{28998A56-54C9-4C99-9D17-B20E838B1D09}.Release|Any CPU.Build.0 = Release|Any CPU
+		{D0B54D26-95FB-45EC-AD37-6299C0244954}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{D0B54D26-95FB-45EC-AD37-6299C0244954}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{D0B54D26-95FB-45EC-AD37-6299C0244954}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{D0B54D26-95FB-45EC-AD37-6299C0244954}.Release|Any CPU.Build.0 = Release|Any CPU
+		{6413A363-E6C1-757D-8B9D-5FF6999CCACD}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{6413A363-E6C1-757D-8B9D-5FF6999CCACD}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{6413A363-E6C1-757D-8B9D-5FF6999CCACD}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{6413A363-E6C1-757D-8B9D-5FF6999CCACD}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE

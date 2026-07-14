@@ -36,9 +36,7 @@ internal sealed class RoslynCodeAtlas {
 
     }
 
-    public async Task<SolutionAnalysisResult> AnalyzeAsync(
-        IAnalysisProgress? progress = null,
-        CancellationToken cancellationToken = default) {
+    public async Task<SolutionAnalysisResult> AnalyzeAsync(IAnalysisProgress? progress = null, CancellationToken cancellationToken = default) {
         var result = new SolutionAnalysisResult {
             SolutionName = Path.GetFileName(_solutionPath),
             SolutionPath = _solutionPath
@@ -48,9 +46,11 @@ internal sealed class RoslynCodeAtlas {
             result.SolutionLevelFiles.Add(_fileService.CreateNonCodeFileResult(_solutionPath));
         }
 
-        var projects = _solution.Projects
-            .OrderBy(p => p.Name, StringComparer.Ordinal)
-            .ToList();
+        var projects = ProjectSelectionService.SelectProjects(_solution, _options);
+
+        if (projects.Count == 0) {
+            throw new InvalidOperationException("解析対象プロジェクトがありません。");
+        }
 
         var totalProjects = projects.Count;
         var processedProjects = 0;

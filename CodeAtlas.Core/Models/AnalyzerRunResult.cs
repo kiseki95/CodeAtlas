@@ -1,4 +1,4 @@
-﻿namespace CodeAtlas.Core.Models;
+namespace CodeAtlas.Core.Models;
 
 public sealed class AnalyzerRunResult {
     public string SolutionPath { get; set; } = "";
@@ -7,12 +7,30 @@ public sealed class AnalyzerRunResult {
     public string MarkdownDirectory { get; set; } = "";
     public string ReviewPackagesDirectory { get; set; } = "";
     public string ArchivesDirectory { get; set; } = "";
+    public string MetadataDirectory { get; set; } = "";
+    public string DiffReviewDirectory { get; set; } = "";
+    public string CompressedOutputDirectory { get; set; } = "";
 
     public int ProjectCount { get; set; }
     public int OutputFileCount { get; set; }
 
     public string? ZipArchivePath { get; set; }
 
-    public IReadOnlyList<string> ExportedMarkdownPaths { get; set; } = Array.Empty<string>();
-    public IReadOnlyList<string> ExportedReviewPackagePaths { get; set; } = Array.Empty<string>();
+    public IReadOnlyList<string> ExportedMarkdownPaths { get; set; } =
+        Array.Empty<string>();
+
+    public IReadOnlyList<string> ExportedReviewPackagePaths { get; set; } =
+        Array.Empty<string>();
+
+    public IReadOnlyList<string> ExportedMetadataPaths { get; set; } =
+        Array.Empty<string>();
+
+    public IReadOnlyList<string> ExportedCompressedPaths { get; set; } =
+        Array.Empty<string>();
+
+    public bool IsTokenCompressed { get; set; }
+    public int CompressionOriginalTokenCount { get; set; }
+    public int CompressionCompressedTokenCount { get; set; }
+    public int CompressionSavedTokenCount { get; set; }
+    public double CompressionSavingsRatio { get; set; }
 }

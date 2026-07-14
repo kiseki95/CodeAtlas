@@ -1,5 +1,6 @@
-using CodeAtlas.Core.Models;
+﻿using CodeAtlas.Core.Models;
 using CodeAtlas.Core.Services;
+using CodeAtlas.WinForms.Models;
 using CodeAtlas.WinForms.Services;
 using System.Diagnostics;
 
@@ -7,10 +8,63 @@ namespace CodeAtlas.WinForms;
 
 public partial class FormMain : Form {
     private readonly AnalyzerApplicationService _service = new();
+    private readonly SolutionProjectPreviewService _projectPreviewService = new();
+    private readonly AutomaticSnapshotDiffPolicy _snapshotDiffPolicy = new();
+
     public FormMain() {
         InitializeComponent();
         InitializeScreen();
+        ApplyVisualStyle();
         LoadUserSettings();
+    }
+
+
+    private void ApplyVisualStyle() {
+        var accent = Color.FromArgb(39, 110, 241);
+        var accentHover = Color.FromArgb(30, 91, 211);
+        var neutralBorder = Color.FromArgb(205, 213, 224);
+        var neutralHover = Color.FromArgb(237, 241, 246);
+
+        ConfigurePrimaryButton(btnRun, accent, accentHover);
+
+        foreach (var button in new[] {
+            btnBrowseSolution,
+            btnBrowseOutputDirectory,
+            btnReloadProjects,
+            btnSelectAllProjects,
+            btnClearProjectSelection,
+            btnOpenOutput
+        }) {
+            ConfigureSecondaryButton(button, neutralBorder, neutralHover);
+        }
+
+        txtSolutionPath.BackColor = Color.White;
+        txtOutputDirectory.BackColor = Color.White;
+        txtAdditionalReviewRequirements.BackColor = Color.White;
+        DoubleBuffered = true;
+    }
+
+    private static void ConfigurePrimaryButton(Button button, Color backColor, Color hoverColor) {
+        button.UseVisualStyleBackColor = false;
+        button.FlatStyle = FlatStyle.Flat;
+        button.FlatAppearance.BorderSize = 0;
+        button.FlatAppearance.MouseOverBackColor = hoverColor;
+        button.FlatAppearance.MouseDownBackColor = Color.FromArgb(22, 74, 177);
+        button.BackColor = backColor;
+        button.ForeColor = Color.White;
+        button.Cursor = Cursors.Hand;
+    }
+
+    private static void ConfigureSecondaryButton(Button button, Color borderColor, Color hoverColor) {
+        button.UseVisualStyleBackColor = false;
+        button.FlatStyle = FlatStyle.Flat;
+        button.FlatAppearance.BorderSize = 1;
+        button.FlatAppearance.BorderColor = borderColor;
+        button.FlatAppearance.MouseOverBackColor = hoverColor;
+        button.FlatAppearance.MouseDownBackColor = Color.FromArgb(224, 230, 238);
+        button.BackColor = Color.White;
+        button.ForeColor = Color.FromArgb(48, 61, 78);
+        button.Cursor = Cursors.Hand;
     }
 
     private void InitializeScreen() {
@@ -32,9 +86,30 @@ public partial class FormMain : Form {
         cmbZipOutputMode.Items.Add("出力全体を1つのZIPにする");
         cmbZipOutputMode.SelectedIndex = 0;
 
-        chkOpenAfterZip.Checked = false;
+        InitializeProjectSelectionArea();
 
+        chkOpenAfterZip.Checked = false;
         lblStatus.Text = "待機中";
+    }
+
+    private void InitializeProjectSelectionArea() {
+        cmbProjectExportScope.DropDownStyle = ComboBoxStyle.DropDownList;
+        cmbProjectExportScope.Items.Clear();
+        cmbProjectExportScope.Items.Add(new ProjectExportScopeItem("解析可能なプロジェクトのみ", ProjectExportScope.LoadedProjectsOnly));
+        cmbProjectExportScope.Items.Add(new ProjectExportScopeItem("すべてのプロジェクト", ProjectExportScope.AllProjectsInSolution));
+        cmbProjectExportScope.Items.Add(new ProjectExportScopeItem("選択したプロジェクトのみ", ProjectExportScope.SelectedProjects));
+        cmbProjectExportScope.SelectedIndex = 0;
+
+        checkedListBoxProjects.CheckOnClick = true;
+        checkedListBoxProjects.DisplayMember = nameof(ProjectSelectionItem.DisplayText);
+
+        chkIncludeReferencedProjects.Checked = false;
+        UpdateProjectSelectionEnabledState();
+
+        cmbProjectExportScope.SelectedIndexChanged += (_, _) => UpdateProjectSelectionEnabledState();
+        btnReloadProjects.Click += btnReloadProjects_Click;
+        btnSelectAllProjects.Click += btnSelectAllProjects_Click;
+        btnClearProjectSelection.Click += btnClearProjectSelection_Click;
     }
 
     private void LoadUserSettings() {
@@ -89,17 +164,52 @@ public partial class FormMain : Form {
     }
 
     private AnalyzerRunRequest BuildRequest() {
+        var exportScope = GetSelectedProjectExportScope();
+
+        var selectedProjectPaths = exportScope == ProjectExportScope.SelectedProjects ? GetCheckedProjectPaths() : Array.Empty<string>();
+
+        var outputDirectory = txtOutputDirectory.Text.Trim();
+
+        var snapshotDiffMode = _snapshotDiffPolicy.Resolve(outputDirectory);
+
         return new AnalyzerRunRequest {
             SolutionPath = txtSolutionPath.Text.Trim(),
-            OutputDirectory = txtOutputDirectory.Text.Trim(),
-            AdditionalReviewRequirements = string.IsNullOrWhiteSpace(txtAdditionalReviewRequirements.Text)
-                ? null
-                : txtAdditionalReviewRequirements.Text.Trim(),
+            OutputDirectory = outputDirectory,
+            AdditionalReviewRequirements = string.IsNullOrWhiteSpace(txtAdditionalReviewRequirements.Text) ? null : txtAdditionalReviewRequirements.Text.Trim(),
             UseGitIgnore = chkUseGitIgnore.Checked,
             MaskSecrets = chkMaskSecrets.Checked,
             MaxCharsPerChunk = (int)numMaxCharsPerChunk.Value,
-            ZipOutputMode = GetSelectedZipOutputMode()
+            ZipOutputMode = GetSelectedZipOutputMode(),
+            ProjectExportScope = exportScope,
+            SelectedProjectPaths = selectedProjectPaths,
+            IncludeReferencedProjects = chkIncludeReferencedProjects.Checked,
+
+            // 初回は通常出力。
+            // latest snapshot が存在する2回目以降は自動的に差分出力。
+            SnapshotDiffMode = snapshotDiffMode,
+            BaselineSnapshotPath = null,
+            IncludeChangedFileContent = true,
+            IncludeDeletedFileEntries = true,
+            RequireBaselineSnapshot = snapshotDiffMode != SnapshotDiffMode.None
         };
+    }
+
+
+    private string[] GetCheckedProjectPaths() {
+        return checkedListBoxProjects.CheckedItems.OfType<ProjectSelectionItem>().Where(x => x.Exists).Select(x => x.ProjectPath).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+    }
+
+    private ProjectExportScope GetSelectedProjectExportScope() {
+        return cmbProjectExportScope.SelectedItem is ProjectExportScopeItem item ? item.Scope : ProjectExportScope.LoadedProjectsOnly;
+    }
+
+    private void UpdateProjectSelectionEnabledState() {
+        var isSelectedMode = GetSelectedProjectExportScope() == ProjectExportScope.SelectedProjects;
+
+        checkedListBoxProjects.Enabled = isSelectedMode;
+        btnSelectAllProjects.Enabled = isSelectedMode;
+        btnClearProjectSelection.Enabled = isSelectedMode;
+        chkIncludeReferencedProjects.Enabled = isSelectedMode;
     }
 
     private void AppendLog(string message) {
@@ -111,6 +221,12 @@ public partial class FormMain : Form {
     }
 
     private void ToggleUi(bool enabled) {
+        UseWaitCursor = !enabled;
+        btnRun.Text = enabled ? "解析を実行" : "実行中...";
+        lblActionHint.Text = enabled
+            ? "設定内容を確認してから解析を実行してください。"
+            : "解析を実行しています。進捗はログとステータス欄で確認できます。";
+
         txtSolutionPath.Enabled = enabled;
         btnBrowseSolution.Enabled = enabled;
         txtOutputDirectory.Enabled = enabled;
@@ -121,7 +237,20 @@ public partial class FormMain : Form {
         numMaxCharsPerChunk.Enabled = enabled;
         cmbZipOutputMode.Enabled = enabled;
         chkOpenAfterZip.Enabled = enabled;
+        btnOpenOutput.Enabled = enabled;
         btnRun.Enabled = enabled;
+
+        cmbProjectExportScope.Enabled = enabled;
+        btnReloadProjects.Enabled = enabled;
+
+        if (enabled) {
+            UpdateProjectSelectionEnabledState();
+        } else {
+            checkedListBoxProjects.Enabled = false;
+            btnSelectAllProjects.Enabled = false;
+            btnClearProjectSelection.Enabled = false;
+            chkIncludeReferencedProjects.Enabled = false;
+        }
     }
 
     private async void btnRun_Click(object sender, EventArgs e) {
@@ -134,10 +263,17 @@ public partial class FormMain : Form {
 
             SaveUserSettings();
 
-            var sw = Stopwatch.StartNew();
-            sw.Start();
-
             var request = BuildRequest();
+
+            if (request.SnapshotDiffMode == SnapshotDiffMode.None) {
+                AppendLog("前回スナップショットが存在しないため、通常出力を実行します。");
+            } else {
+                AppendLog("前回スナップショットとの差分出力を実行します。");
+            }
+
+            ValidateProjectSelection(request);
+
+            var sw = Stopwatch.StartNew();
             var logger = new UiLogger(AppendLog);
             var progress = new UiProgress(UpdateProgress);
 
@@ -157,6 +293,11 @@ public partial class FormMain : Form {
             AppendLog($"ReviewPackages: {result.ReviewPackagesDirectory}");
             AppendLog($"Archives: {result.ArchivesDirectory}");
             AppendLog($"Completed in {sw.Elapsed.TotalSeconds:F2} sec");
+            if (request.SnapshotDiffMode != SnapshotDiffMode.None) {
+                AppendLog($"DiffReview: {result.DiffReviewDirectory}");
+            }
+
+            AppendLog($"Metadata: {result.MetadataDirectory}");
 
         } catch (Exception ex) {
             lblStatus.Text = "エラー";
@@ -167,11 +308,18 @@ public partial class FormMain : Form {
         }
     }
 
+    private static void ValidateProjectSelection(AnalyzerRunRequest request) {
+        if (request.ProjectExportScope != ProjectExportScope.SelectedProjects) {
+            return;
+        }
+
+        if (request.SelectedProjectPaths.Count == 0) {
+            throw new InvalidOperationException("選択プロジェクト出力では、対象プロジェクトを1つ以上選択してください。");
+        }
+    }
+
     private void btnBrowseSolution_Click(object sender, EventArgs e) {
-        var defaultRepo = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
-            "source",
-            "repos");
+        var defaultRepo = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "source", "repos");
 
         var initialDirectory = txtSolutionPath.Tag as string;
 
@@ -201,6 +349,8 @@ public partial class FormMain : Form {
             if (string.IsNullOrWhiteSpace(txtOutputDirectory.Text)) {
                 txtOutputDirectory.Text = Path.Combine(selectedDir ?? "", "_llm_dump");
             }
+
+            LoadProjectPreviewFromCurrentSolution();
         }
     }
 
@@ -219,6 +369,43 @@ public partial class FormMain : Form {
             txtOutputDirectory.Text = dialog.SelectedPath;
             Properties.Settings.Default.LastOutputDirectory = dialog.SelectedPath;
             Properties.Settings.Default.Save();
+        }
+    }
+
+    private void btnReloadProjects_Click(object? sender, EventArgs e) => LoadProjectPreviewFromCurrentSolution();
+
+    private void btnSelectAllProjects_Click(object? sender, EventArgs e) => SetAllProjectChecks(true);
+
+    private void btnClearProjectSelection_Click(object? sender, EventArgs e) => SetAllProjectChecks(false);
+
+    private void LoadProjectPreviewFromCurrentSolution() {
+        checkedListBoxProjects.Items.Clear();
+
+        var solutionPath = txtSolutionPath.Text.Trim();
+
+        try {
+            var projects = _projectPreviewService.LoadProjects(solutionPath);
+
+            foreach (var project in projects) {
+                checkedListBoxProjects.Items.Add(project, project.Exists);
+            }
+
+        } catch (Exception ex) {
+            AppendLog(ex.ToString());
+            MessageBox.Show(this, ex.Message, "プロジェクト一覧の読み込みエラー", MessageBoxButtons.OK, MessageBoxIcon.Error);
+        }
+
+        UpdateProjectSelectionEnabledState();
+    }
+
+    private void SetAllProjectChecks(bool isChecked) {
+        for (var i = 0; i < checkedListBoxProjects.Items.Count; i++) {
+            if (checkedListBoxProjects.Items[i] is ProjectSelectionItem item && !item.Exists) {
+                checkedListBoxProjects.SetItemChecked(i, false);
+                continue;
+            }
+
+            checkedListBoxProjects.SetItemChecked(i, isChecked);
         }
     }
 
@@ -285,5 +472,9 @@ public partial class FormMain : Form {
     private void AboutToolStripMenuItem_Click(object sender, EventArgs e) {
         using var form = new FormAbout();
         form.ShowDialog(this);
+    }
+
+    private sealed record ProjectExportScopeItem(string Text, ProjectExportScope Scope) {
+        public override string ToString() => Text;
     }
 }
