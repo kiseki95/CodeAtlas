@@ -50,9 +50,7 @@ internal static class TypeRelationshipCollector {
     }
 
     private static bool ShouldIgnoreInterface(INamedTypeSymbol iface) {
-        var original = iface.OriginalDefinition
-            .ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat)
-            .Replace("global::", "");
+        var original = iface.OriginalDefinition.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat).Replace("global::", "");
 
         return IgnoredInterfaceDisplayNames.Contains(original);
     }

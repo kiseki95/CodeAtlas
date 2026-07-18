@@ -2,12 +2,9 @@ using CodeAtlas.Web.Models;
 
 namespace CodeAtlas.Web.Services;
 
-public sealed class LocalPathBrowserService
-{
-    public LocalPathListing Browse(string? path, bool includeSolutions)
-    {
-        if (string.IsNullOrWhiteSpace(path))
-        {
+public sealed class LocalPathBrowserService {
+    public LocalPathListing Browse(string? path, bool includeSolutions) {
+        if (string.IsNullOrWhiteSpace(path)) {
             var drives = DriveInfo.GetDrives()
                 .Where(drive => drive.IsReady)
                 .Select(drive => new LocalPathEntry(drive.Name, drive.RootDirectory.FullName, true, false))
@@ -16,8 +13,7 @@ public sealed class LocalPathBrowserService
         }
 
         var fullPath = Path.GetFullPath(path);
-        if (!Directory.Exists(fullPath))
-        {
+        if (!Directory.Exists(fullPath)) {
             throw new DirectoryNotFoundException($"フォルダーが見つかりません: {fullPath}");
         }
 

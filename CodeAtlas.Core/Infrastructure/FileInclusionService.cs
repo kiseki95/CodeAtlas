@@ -4,15 +4,10 @@ using System.Collections.Concurrent;
 namespace CodeAtlas.Core.Infrastructure;
 
 internal sealed class FileInclusionService {
-    private static readonly HashSet<string> DefaultExcludedDirectoryNames = new(StringComparer.OrdinalIgnoreCase)
-    {
-        ".git",
-        ".vs",
-        "bin",
-        "obj",
-        "node_modules",
-        "packages"
-    };
+    private static readonly HashSet<string>
+        AlwaysExcludedDirectoryNames = new(
+            [".git"],
+            StringComparer.OrdinalIgnoreCase);
 
     private readonly string _solutionDir;
     private readonly AnalyzerOptions _options;
@@ -83,14 +78,7 @@ internal sealed class FileInclusionService {
         while (pending.Count > 0) {
             var currentDir = pending.Pop();
 
-            IEnumerable<string> subDirectories;
-            try {
-                subDirectories = Directory.EnumerateDirectories(currentDir);
-            } catch {
-                continue;
-            }
-
-            foreach (var subDirectory in subDirectories) {
+            foreach (var subDirectory in EnumerateDirectories(currentDir)) {
                 if (ShouldSkipDirectory(subDirectory)) {
                     continue;
                 }
@@ -98,14 +86,7 @@ internal sealed class FileInclusionService {
                 pending.Push(subDirectory);
             }
 
-            IEnumerable<string> files;
-            try {
-                files = Directory.EnumerateFiles(currentDir);
-            } catch {
-                continue;
-            }
-
-            foreach (var file in files) {
+            foreach (var file in EnumerateFiles(currentDir)) {
                 var full = Path.GetFullPath(file);
                 if (!ShouldIncludeFile(full)) {
                     continue;
@@ -122,7 +103,7 @@ internal sealed class FileInclusionService {
             return false;
         }
 
-        if (DefaultExcludedDirectoryNames.Contains(name)) {
+        if (AlwaysExcludedDirectoryNames.Contains(name)) {
             return true;
         }
 
@@ -137,5 +118,28 @@ internal sealed class FileInclusionService {
         }
 
         return false;
+    }
+
+    private static IReadOnlyList<string> EnumerateDirectories(
+        string directory) {
+        return EnumerateSafely(() =>
+            Directory.GetDirectories(directory));
+    }
+
+    private static IReadOnlyList<string> EnumerateFiles(
+        string directory) {
+        return EnumerateSafely(() =>
+            Directory.GetFiles(directory));
+    }
+
+    private static IReadOnlyList<string> EnumerateSafely(
+        Func<string[]> enumerate) {
+        try {
+            return enumerate();
+        } catch (IOException) {
+            return Array.Empty<string>();
+        } catch (UnauthorizedAccessException) {
+            return Array.Empty<string>();
+        }
     }
 }

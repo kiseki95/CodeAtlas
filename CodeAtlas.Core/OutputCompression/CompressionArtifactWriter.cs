@@ -18,15 +18,17 @@ internal static class CompressionArtifactWriter {
         builder.AppendLine("# CodeAtlas Token-Compressed Output");
         builder.AppendLine();
         builder.AppendLine(
-            "C# fenced code blocks may contain aliases defined in `00_compression-dictionary.txt`.");
+            "C# fenced code blocks and the Namespace/Class dependency-map sections may contain aliases defined in `00_compression-dictionary.txt`.");
         builder.AppendLine(
             "Interpret each alias token as the exact original value after the tab character.");
         builder.AppendLine(
-            "Non-C# content is copied without token-dictionary replacement.");
+            "Other Markdown content is copied without token-dictionary replacement.");
         builder.AppendLine();
         builder.AppendLine("## Statistics");
         builder.AppendLine();
         builder.AppendLine($"- C# blocks: {manifest.CSharpBlockCount}");
+        builder.AppendLine(
+            $"- Dependency-map sections: {manifest.DependencyMapBlockCount}");
         builder.AppendLine($"- Dictionary entries: {manifest.DictionaryEntryCount}");
         builder.AppendLine($"- Estimated original tokens: {manifest.OriginalTokenCount}");
         builder.AppendLine($"- Estimated compressed tokens: {manifest.CompressedTokenCount}");
@@ -53,7 +55,7 @@ internal static class CompressionArtifactWriter {
         var builder = new StringBuilder();
 
         builder.AppendLine(
-            "# In C# code blocks, replace each alias token with the exact value after the tab.");
+            "# In C# code blocks and Namespace/Class dependency maps, replace each alias token with the exact value after the tab.");
 
         foreach (var entry in plan.Entries) {
             builder.Append(entry.Alias);

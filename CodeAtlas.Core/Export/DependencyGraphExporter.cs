@@ -50,10 +50,7 @@ internal static class DependencyGraphExporter {
 
             var source = BuildNode(pair.Key);
 
-            var targets = pair.Value
-                .Where(ShouldIncludeNamespace)
-                .OrderBy(x => x)
-                .ToList();
+            var targets = pair.Value.Where(ShouldIncludeNamespace).OrderBy(x => x).ToList();
 
             if (targets.Count == 0) {
                 lines.Add($"    {source.Id}[\"{source.Label}\"]");
@@ -120,6 +117,5 @@ internal static class DependencyGraphExporter {
         return sb.ToString();
     }
 
-    private static string Escape(string value)
-        => value.Replace("\"", "\\\"");
+    private static string Escape(string value) => value.Replace("\"", "\\\"");
 }

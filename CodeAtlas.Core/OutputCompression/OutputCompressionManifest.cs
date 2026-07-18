@@ -1,7 +1,7 @@
 namespace CodeAtlas.Core.OutputCompression;
 
 internal sealed class OutputCompressionManifest {
-    public int SchemaVersion { get; set; } = 1;
+    public int SchemaVersion { get; set; } = 2;
     public DateTimeOffset GeneratedAt { get; set; }
 
     public bool IsCompressed { get; set; }
@@ -9,6 +9,7 @@ internal sealed class OutputCompressionManifest {
     public int SourceFileCount { get; set; }
     public int CompressedFileCount { get; set; }
     public int CSharpBlockCount { get; set; }
+    public int DependencyMapBlockCount { get; set; }
     public int CandidateCount { get; set; }
     public int DiagnosticCount { get; set; }
     public int DictionaryEntryCount { get; set; }
@@ -26,4 +27,5 @@ internal sealed class OutputCompressionManifestFile {
     public string SourcePath { get; set; } = "";
     public string CompressedPath { get; set; } = "";
     public int CSharpBlockCount { get; set; }
+    public int DependencyMapBlockCount { get; set; }
 }

@@ -48,9 +48,7 @@ internal static class ReviewPackageExporter {
         sb.AppendLine("## Project Dependencies");
         sb.AppendLine();
         foreach (var project in result.Projects.OrderBy(x => x.ProjectName)) {
-            var refs = project.ProjectReferences.Count == 0
-                ? "_(none)_"
-                : string.Join(", ", project.ProjectReferences.OrderBy(x => x));
+            var refs = project.ProjectReferences.Count == 0 ? "_(none)_" : string.Join(", ", project.ProjectReferences.OrderBy(x => x));
             sb.AppendLine($"- **{project.ProjectName}** -> {refs}");
         }
 
@@ -60,9 +58,7 @@ internal static class ReviewPackageExporter {
         if (result.DependencyViolations.Count == 0) {
             sb.AppendLine("- _(none)_");
         } else {
-            foreach (var v in result.DependencyViolations
-                         .OrderBy(x => x.FromProject)
-                         .ThenBy(x => x.ToProject)) {
+            foreach (var v in result.DependencyViolations.OrderBy(x => x.FromProject).ThenBy(x => x.ToProject)) {
                 sb.AppendLine($"- **{v.FromProject} [{v.FromLayer}]** -> **{v.ToProject} [{v.ToLayer}]**");
             }
         }
@@ -70,9 +66,7 @@ internal static class ReviewPackageExporter {
         sb.AppendLine();
         sb.AppendLine("## Project Namespace Graphs");
         sb.AppendLine();
-        foreach (var project in result.Projects
-                     .OrderByDescending(GetProjectRiskScore)
-                     .ThenBy(x => x.ProjectName)) {
+        foreach (var project in result.Projects.OrderByDescending(GetProjectRiskScore).ThenBy(x => x.ProjectName)) {
             sb.AppendLine($"### {project.ProjectName}");
             sb.AppendLine();
             sb.AppendLine($"- ProjectRiskScore: **{GetProjectRiskScore(project)}**");
@@ -82,8 +76,7 @@ internal static class ReviewPackageExporter {
         }
 
         var path = Path.Combine(reviewPackagesDirectory, "10_ArchitectureReview.md");
-        File.WriteAllText(path, sb.ToString(), new UTF8Encoding(false));
-        return path;
+        return GeneratedTextFileWriter.Write(path, sb.ToString());
     }
 
     private static string ExportHighRiskChunks(SolutionAnalysisResult result, string reviewPackagesDirectory, AnalyzerOptions options) {
@@ -107,8 +100,7 @@ internal static class ReviewPackageExporter {
             sb.AppendLine();
         }
 
-        var topFiles = result.Projects
-            .SelectMany(p => p.CodeFiles.Select(f => new { Project = p, File = f }))
+        var topFiles = result.Projects.SelectMany(p => p.CodeFiles.Select(f => new { Project = p, File = f }))
             .OrderByDescending(x => x.File.RiskScore)
             .ThenBy(x => x.File.RelativeFilePath, StringComparer.Ordinal)
             .Take(8)
@@ -120,7 +112,7 @@ internal static class ReviewPackageExporter {
             sb.AppendLine("- _(none)_");
         } else {
             foreach (var item in topFiles) {
-                sb.AppendLine($"- **Score {item.File.RiskScore}** : {Normalize(item.File.RelativeFilePath)}");
+                sb.AppendLine($"- **Score {item.File.RiskScore}** : {MarkdownFormatting.NormalizePath(item.File.RelativeFilePath)}");
                 if (item.File.RiskReasons.Count > 0) {
                     sb.AppendLine($"  - {string.Join(" / ", item.File.RiskReasons)}");
                 }
@@ -132,9 +124,7 @@ internal static class ReviewPackageExporter {
         sb.AppendLine();
 
         foreach (var item in topFiles) {
-            var chunks = item.File.CodeChunks.Count > 0
-                ? item.File.CodeChunks.OrderByDescending(x => ChunkRiskEvaluator.Evaluate(x, item.File))
-                    .ThenBy(x => x.Index).Take(3).ToList()
+            var chunks = item.File.CodeChunks.Count > 0 ? item.File.CodeChunks.OrderByDescending(x => ChunkRiskEvaluator.Evaluate(x, item.File)).ThenBy(x => x.Index).Take(3).ToList()
                 : new List<CodeFileChunk>
                 {
                     new CodeFileChunk
@@ -149,7 +139,7 @@ internal static class ReviewPackageExporter {
             foreach (var chunk in chunks) {
                 var masked = ContentMasker.Mask(chunk.Content, options);
 
-                sb.AppendLine($"## File: {Normalize(item.File.RelativeFilePath)} / Chunk {chunk.Index}");
+                sb.AppendLine($"## File: {MarkdownFormatting.NormalizePath(item.File.RelativeFilePath)} / Chunk {chunk.Index}");
                 sb.AppendLine();
                 sb.AppendLine($"- Project: {item.Project.ProjectName}");
                 sb.AppendLine($"- FileRiskScore: **{item.File.RiskScore}**");
@@ -171,8 +161,7 @@ internal static class ReviewPackageExporter {
         }
 
         var path = Path.Combine(reviewPackagesDirectory, "11_HighRiskChunks.md");
-        File.WriteAllText(path, sb.ToString(), new UTF8Encoding(false));
-        return path;
+        return GeneratedTextFileWriter.Write(path, sb.ToString());
     }
 
     private static string ExportTopFilesReview(SolutionAnalysisResult result, string reviewPackagesDirectory, AnalyzerOptions options) {
@@ -207,7 +196,7 @@ internal static class ReviewPackageExporter {
             sb.AppendLine("- _(none)_");
         } else {
             foreach (var item in topFiles) {
-                sb.AppendLine($"- **Score {item.File.RiskScore}** : {Normalize(item.File.RelativeFilePath)}");
+                sb.AppendLine($"- **Score {item.File.RiskScore}** : {MarkdownFormatting.NormalizePath(item.File.RelativeFilePath)}");
                 if (item.File.RiskReasons.Count > 0) {
                     sb.AppendLine($"  - {string.Join(" / ", item.File.RiskReasons)}");
                 }
@@ -221,7 +210,7 @@ internal static class ReviewPackageExporter {
         foreach (var item in topFiles) {
             var masked = ContentMasker.Mask(item.File.SourceCode, options);
 
-            sb.AppendLine($"## File: {Normalize(item.File.RelativeFilePath)}");
+            sb.AppendLine($"## File: {MarkdownFormatting.NormalizePath(item.File.RelativeFilePath)}");
             sb.AppendLine();
             sb.AppendLine($"- Project: {item.Project.ProjectName}");
             sb.AppendLine($"- RiskScore: **{item.File.RiskScore}**");
@@ -239,8 +228,7 @@ internal static class ReviewPackageExporter {
         }
 
         var path = Path.Combine(reviewPackagesDirectory, "12_TopFilesReview.md");
-        File.WriteAllText(path, sb.ToString(), new UTF8Encoding(false));
-        return path;
+        return GeneratedTextFileWriter.Write(path, sb.ToString());
     }
 
     private static void AppendCommonPromptHeader(StringBuilder sb, string role, IEnumerable<string> instructions) {
@@ -257,6 +245,4 @@ internal static class ReviewPackageExporter {
     }
 
     private static int GetProjectRiskScore(ProjectAnalysisResult project) => project.CodeFiles.Sum(x => x.RiskScore);
-
-    private static string Normalize(string path) => path.Replace('\\', '/');
 }

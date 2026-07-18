@@ -3,21 +3,17 @@ using CodeAtlas.Web.Models;
 
 namespace CodeAtlas.Web.Services;
 
-public sealed partial class SolutionProjectCatalog
-{
+public sealed partial class SolutionProjectCatalog {
     [GeneratedRegex("^Project\\(\"(?<typeGuid>[^\"]+)\"\\)\\s*=\\s*\"(?<name>[^\"]+)\",\\s*\"(?<path>[^\"]+)\",\\s*\"(?<projectGuid>[^\"]+)\"", RegexOptions.CultureInvariant)]
     private static partial Regex ProjectLineRegex();
 
-    public IReadOnlyList<ProjectSelectionItem> Load(string solutionPath)
-    {
-        if (string.IsNullOrWhiteSpace(solutionPath))
-        {
+    public IReadOnlyList<ProjectSelectionItem> Load(string solutionPath) {
+        if (string.IsNullOrWhiteSpace(solutionPath)) {
             throw new InvalidOperationException("ソリューションファイルを指定してください。");
         }
 
         solutionPath = Path.GetFullPath(solutionPath);
-        if (!File.Exists(solutionPath))
-        {
+        if (!File.Exists(solutionPath)) {
             throw new FileNotFoundException("ソリューションファイルが見つかりません。", solutionPath);
         }
 
@@ -35,19 +31,16 @@ public sealed partial class SolutionProjectCatalog
             .ToArray();
     }
 
-    private static ProjectSelectionItem? CreateItem(Match match, string solutionDirectory)
-    {
+    private static ProjectSelectionItem? CreateItem(Match match, string solutionDirectory) {
         var relativePath = match.Groups["path"].Value;
-        if (!relativePath.EndsWith(".csproj", StringComparison.OrdinalIgnoreCase))
-        {
+        if (!relativePath.EndsWith(".csproj", StringComparison.OrdinalIgnoreCase)) {
             return null;
         }
 
         var projectPath = Path.GetFullPath(Path.Combine(solutionDirectory, relativePath));
         var exists = File.Exists(projectPath);
 
-        return new ProjectSelectionItem
-        {
+        return new ProjectSelectionItem {
             ProjectName = match.Groups["name"].Value,
             ProjectPath = projectPath,
             RelativeProjectPath = relativePath,

@@ -38,10 +38,7 @@ internal static class RiskEvaluator {
             reasons.Add($"DI wrapper candidate x{fileResult.DiWrapperCandidates.Count}");
         }
 
-        var dependencyCount = fileResult.ClassDependencies
-            .Select(x => x.DependencyTypeName)
-            .Distinct(StringComparer.Ordinal)
-            .Count();
+        var dependencyCount = fileResult.ClassDependencies.Select(x => x.DependencyTypeName).Distinct(StringComparer.Ordinal).Count();
 
         if (dependencyCount >= 12) {
             score += 10;
@@ -102,10 +99,7 @@ internal static class RiskEvaluator {
         }
 
         var lowered = fileResult.SourceCode.ToLowerInvariant();
-        var matchedKeywords = RiskKeywords
-            .Where(k => lowered.Contains(k, StringComparison.Ordinal))
-            .Distinct(StringComparer.Ordinal)
-            .ToList();
+        var matchedKeywords = RiskKeywords.Where(k => lowered.Contains(k, StringComparison.Ordinal)).Distinct(StringComparer.Ordinal).ToList();
 
         if (matchedKeywords.Count > 0) {
             score += Math.Min(10, matchedKeywords.Count * 2);

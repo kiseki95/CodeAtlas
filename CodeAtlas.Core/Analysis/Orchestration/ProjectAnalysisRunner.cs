@@ -20,9 +20,7 @@ internal sealed class ProjectAnalysisRunner {
         _projectAggregator = projectAggregator;
     }
 
-    public async Task<ProjectAnalysisResult?> AnalyzeAsync(
-        Project project,
-        CancellationToken cancellationToken = default) {
+    public async Task<ProjectAnalysisResult?> AnalyzeAsync(Project project, CancellationToken cancellationToken = default) {
         if (project.FilePath is null) {
             return null;
         }
@@ -73,11 +71,7 @@ internal sealed class ProjectAnalysisRunner {
                 continue;
             }
 
-            var fileResult = _documentRunner.Analyze(
-                document,
-                syntaxRoot,
-                semanticModel,
-                _fileService.GetRelativePath(filePath));
+            var fileResult = _documentRunner.Analyze(document, syntaxRoot, semanticModel, _fileService.GetRelativePath(filePath));
 
             _projectAggregator.AddCodeFile(projectResult, fileResult);
         }

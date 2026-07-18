@@ -13,6 +13,7 @@ internal sealed class OutputCompressionResult {
 
     public int SourceFileCount { get; init; }
     public int CSharpBlockCount { get; init; }
+    public int DependencyMapBlockCount { get; init; }
     public int CandidateCount { get; init; }
     public int DiagnosticCount { get; init; }
     public int DictionaryEntryCount { get; init; }

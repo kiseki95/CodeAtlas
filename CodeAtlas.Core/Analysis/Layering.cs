@@ -13,9 +13,7 @@ internal static class Layering {
         return null;
     }
 
-    public static IEnumerable<DependencyViolation> ValidateProjectDependencies(
-        IReadOnlyList<ProjectAnalysisResult> projects,
-        IReadOnlyList<LayerRule> rules) {
+    public static IEnumerable<DependencyViolation> ValidateProjectDependencies(IReadOnlyList<ProjectAnalysisResult> projects, IReadOnlyList<LayerRule> rules) {
         var result = new List<DependencyViolation>();
         var projectMap = projects.ToDictionary(p => p.ProjectName, StringComparer.OrdinalIgnoreCase);
 
@@ -24,8 +22,7 @@ internal static class Layering {
                 continue;
             }
 
-            var rule = rules.FirstOrDefault(r =>
-                string.Equals(r.LayerName, project.LayerName, StringComparison.OrdinalIgnoreCase));
+            var rule = rules.FirstOrDefault(r => string.Equals(r.LayerName, project.LayerName, StringComparison.OrdinalIgnoreCase));
 
             if (rule?.AllowedDependencies is null) {
                 continue;

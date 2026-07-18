@@ -7,17 +7,13 @@ internal static class ProjectSelectionService {
         var analyzableProjects = solution.Projects.Where(IsAnalyzableProject).OrderBy(p => p.Name, StringComparer.Ordinal).ToList();
 
         var selected = options.ProjectExportScope switch {
-            Models.ProjectExportScope.AllProjectsInSolution =>
-                analyzableProjects,
+            Models.ProjectExportScope.AllProjectsInSolution => analyzableProjects,
 
-            Models.ProjectExportScope.SelectedProjects =>
-                SelectExplicitProjects(analyzableProjects, options),
+            Models.ProjectExportScope.SelectedProjects => SelectExplicitProjects(analyzableProjects, options),
 
-            Models.ProjectExportScope.LoadedProjectsOnly =>
-                analyzableProjects,
+            Models.ProjectExportScope.LoadedProjectsOnly => analyzableProjects,
 
-            _ => throw new InvalidOperationException(
-                $"未対応のプロジェクト出力範囲です: {options.ProjectExportScope}")
+            _ => throw new InvalidOperationException($"未対応のプロジェクト出力範囲です: {options.ProjectExportScope}")
         };
 
         if (options.IncludeReferencedProjects) {
@@ -48,8 +44,7 @@ internal static class ProjectSelectionService {
 
                 var fullPath = Path.GetFullPath(project.FilePath);
                 return options.SelectedProjectPaths.Contains(fullPath);
-            })
-            .ToList();
+            }).ToList();
     }
 
     private static List<Project> IncludeReferencedProjects(IReadOnlyList<Project> selectedProjects, IReadOnlyList<Project> allProjects) {

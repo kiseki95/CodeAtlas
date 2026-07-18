@@ -10,30 +10,20 @@ namespace CodeAtlas.Core.Analysis;
 internal sealed class RoslynCodeAtlas {
     private readonly Solution _solution;
     private readonly string _solutionPath;
-    private readonly string _solutionDir;
     private readonly AnalyzerOptions _options;
-    private readonly GitIgnoreMatcher _gitIgnoreMatcher;
-    private readonly DocumentAnalysisRunner _documentRunner;
-    private readonly ProjectAnalysisAggregator _projectAggregator;
     private readonly ProjectAnalysisRunner _projectRunner;
     private readonly FileInclusionService _fileService;
 
     public RoslynCodeAtlas(Solution solution, string solutionPath, AnalyzerOptions options) {
         _solution = solution;
         _solutionPath = solutionPath;
-        _solutionDir = Path.GetDirectoryName(solutionPath)
-            ?? throw new InvalidOperationException("ソリューションディレクトリを取得できない。");
+        var solutionDirectory = Path.GetDirectoryName(solutionPath) ?? throw new InvalidOperationException("ソリューションディレクトリを取得できない。");
         _options = options;
-        _gitIgnoreMatcher = GitIgnoreMatcher.Load(
-            Path.Combine(_solutionDir, ".gitignore"),
-            _solutionDir,
-            options.UseGitIgnore);
-
-        _documentRunner = new DocumentAnalysisRunner(options);
-        _projectAggregator = new ProjectAnalysisAggregator();
-        _fileService = new FileInclusionService(_solutionDir, _options, _gitIgnoreMatcher);
-        _projectRunner = new ProjectAnalysisRunner(_solution, _options, _fileService, _documentRunner, _projectAggregator);
-
+        var gitIgnoreMatcher = GitIgnoreMatcher.Load(Path.Combine(solutionDirectory, ".gitignore"), solutionDirectory, options.UseGitIgnore);
+        var documentRunner = new DocumentAnalysisRunner(options);
+        var projectAggregator = new ProjectAnalysisAggregator();
+        _fileService = new FileInclusionService(solutionDirectory, options, gitIgnoreMatcher);
+        _projectRunner = new ProjectAnalysisRunner(solution, options, _fileService, documentRunner, projectAggregator);
     }
 
     public async Task<SolutionAnalysisResult> AnalyzeAsync(IAnalysisProgress? progress = null, CancellationToken cancellationToken = default) {
@@ -58,27 +48,16 @@ internal sealed class RoslynCodeAtlas {
         var maxDegree = Math.Max(1, _options.MaxDegreeOfParallelism);
         using var throttler = new SemaphoreSlim(maxDegree);
 
-        var tasks = projects.Select(async project =>
-        {
+        var tasks = projects.Select(async project => {
             await throttler.WaitAsync(cancellationToken);
             try {
                 var started = Interlocked.Increment(ref processedProjects);
 
-                ReportProjectProgress(
-                    progress,
-                    "プロジェクト解析中",
-                    project.Name,
-                    started - 1,
-                    totalProjects);
+                ReportProjectProgress(progress, "プロジェクト解析中", project.Name, started - 1, totalProjects);
 
                 var projectResult = await _projectRunner.AnalyzeAsync(project, cancellationToken);
 
-                ReportProjectProgress(
-                    progress,
-                    "プロジェクト解析完了",
-                    project.Name,
-                    started,
-                    totalProjects);
+                ReportProjectProgress(progress, "プロジェクト解析完了", project.Name, started, totalProjects);
 
                 return projectResult;
             } finally {
@@ -88,14 +67,11 @@ internal sealed class RoslynCodeAtlas {
 
         var projectResults = await Task.WhenAll(tasks);
 
-        foreach (var projectResult in projectResults
-                     .Where(x => x is not null)
-                     .OrderBy(x => x!.ProjectName, StringComparer.Ordinal)) {
+        foreach (var projectResult in projectResults.Where(x => x is not null).OrderBy(x => x!.ProjectName, StringComparer.Ordinal)) {
             result.Projects.Add(projectResult!);
         }
 
-        result.DependencyViolations.AddRange(
-            Layering.ValidateProjectDependencies(result.Projects, _options.LayerRules));
+        result.DependencyViolations.AddRange(Layering.ValidateProjectDependencies(result.Projects, _options.LayerRules));
 
         return result;
     }
@@ -104,12 +80,8 @@ internal sealed class RoslynCodeAtlas {
         const int startPercent = 25;
         const int endPercent = 85;
 
-        var percent = totalProjects == 0
-            ? startPercent
-            : startPercent + (int)(processedProjects * (endPercent - startPercent) / (double)totalProjects);
+        var percent = totalProjects == 0 ? startPercent : startPercent + (int)(processedProjects * (endPercent - startPercent) / (double)totalProjects);
 
-        progress?.Report(
-            $"{phase} ({Math.Min(processedProjects, totalProjects)}/{totalProjects}) : {projectName}",
-            percent);
+        progress?.Report($"{phase} ({Math.Min(processedProjects, totalProjects)}/{totalProjects}) : {projectName}", percent);
     }
 }

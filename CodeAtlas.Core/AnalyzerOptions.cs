@@ -30,7 +30,7 @@ internal sealed class AnalyzerOptions {
 
     public bool IsSnapshotDiffMode => SnapshotDiffMode != SnapshotDiffMode.None;
 
-    public static AnalyzerOptions CreateDefault(string solutionPath) {
+    public static AnalyzerOptions CreateDefault() {
         var options = new AnalyzerOptions();
 
         options.IncludeExtensions.UnionWith(new[]

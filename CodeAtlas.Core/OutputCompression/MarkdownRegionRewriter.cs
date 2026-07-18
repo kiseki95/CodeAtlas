@@ -2,32 +2,31 @@ using System.Text;
 
 namespace CodeAtlas.Core.OutputCompression;
 
-internal static class MarkdownCSharpBlockRewriter {
+internal static class MarkdownRegionRewriter {
     public static string Rewrite(
         string originalMarkdown,
-        IReadOnlyList<ExtractedCSharpBlock> blocks,
+        IReadOnlyList<ExtractedMarkdownRegion> regions,
         IReadOnlyDictionary<string, string> compressedContentsByDocumentId) {
-        if (blocks.Count == 0) {
+        if (regions.Count == 0) {
             return originalMarkdown;
         }
 
         var builder = new StringBuilder(originalMarkdown);
 
-        foreach (var block in blocks
-                     .OrderByDescending(x => x.ContentStart)) {
+        foreach (var region in regions
+                     .OrderByDescending(item => item.ContentStart)) {
             if (!compressedContentsByDocumentId.TryGetValue(
-                    block.DocumentId,
+                    region.DocumentId,
                     out var compressedContent)) {
                 throw new InvalidOperationException(
-                    $"圧縮結果に文書が存在しません: {block.DocumentId}");
+                    $"圧縮結果に文書が存在しません: {region.DocumentId}");
             }
 
             builder.Remove(
-                block.ContentStart,
-                block.ContentLength);
-
+                region.ContentStart,
+                region.ContentLength);
             builder.Insert(
-                block.ContentStart,
+                region.ContentStart,
                 compressedContent);
         }
 

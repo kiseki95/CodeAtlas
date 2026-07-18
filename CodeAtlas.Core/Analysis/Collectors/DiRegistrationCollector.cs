@@ -5,10 +5,7 @@ using CodeAtlas.Core.Models;
 namespace CodeAtlas.Core.Analysis.Collectors;
 
 internal static class DiRegistrationCollector {
-    public static void Collect(
-        SyntaxNode root,
-        SemanticModel semanticModel,
-        CodeFileAnalysisResult fileResult) {
+    public static void Collect(SyntaxNode root, SemanticModel semanticModel, CodeFileAnalysisResult fileResult) {
         foreach (var invocation in root.DescendantNodes().OfType<InvocationExpressionSyntax>()) {
             AnalyzeDiRegistration(invocation, semanticModel, fileResult);
         }
@@ -18,10 +15,7 @@ internal static class DiRegistrationCollector {
         }
     }
 
-    private static void AnalyzeDiWrapperCandidate(
-        ClassDeclarationSyntax classDecl,
-        SemanticModel semanticModel,
-        CodeFileAnalysisResult fileResult) {
+    private static void AnalyzeDiWrapperCandidate(ClassDeclarationSyntax classDecl, SemanticModel semanticModel, CodeFileAnalysisResult fileResult) {
         foreach (var method in classDecl.DescendantNodes().OfType<MethodDeclarationSyntax>()) {
             if (semanticModel.GetDeclaredSymbol(method) is not IMethodSymbol methodSymbol) {
                 continue;
@@ -56,13 +50,9 @@ internal static class DiRegistrationCollector {
         }
     }
 
-    private static void AnalyzeDiRegistration(
-        InvocationExpressionSyntax invocation,
-        SemanticModel semanticModel,
-        CodeFileAnalysisResult fileResult) {
+    private static void AnalyzeDiRegistration(InvocationExpressionSyntax invocation, SemanticModel semanticModel, CodeFileAnalysisResult fileResult) {
         var symbolInfo = semanticModel.GetSymbolInfo(invocation);
-        var methodSymbol = symbolInfo.Symbol as IMethodSymbol
-                           ?? symbolInfo.CandidateSymbols.OfType<IMethodSymbol>().FirstOrDefault();
+        var methodSymbol = symbolInfo.Symbol as IMethodSymbol ?? symbolInfo.CandidateSymbols.OfType<IMethodSymbol>().FirstOrDefault();
 
         if (methodSymbol is null) {
             return;
@@ -83,15 +73,11 @@ internal static class DiRegistrationCollector {
         var kind = $"{containingType}.{methodName}";
 
         if (methodSymbol.TypeArguments.Length >= 1) {
-            serviceType = methodSymbol.TypeArguments[0]
-                .ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat)
-                .Replace("global::", "");
+            serviceType = methodSymbol.TypeArguments[0].ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat).Replace("global::", "");
         }
 
         if (methodSymbol.TypeArguments.Length >= 2) {
-            implementationType = methodSymbol.TypeArguments[1]
-                .ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat)
-                .Replace("global::", "");
+            implementationType = methodSymbol.TypeArguments[1].ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat).Replace("global::", "");
         }
 
         if (serviceType is null && invocation.ArgumentList.Arguments.Count >= 1) {
@@ -102,13 +88,7 @@ internal static class DiRegistrationCollector {
             implementationType = TryResolveTypeLikeArgument(invocation.ArgumentList.Arguments[1], semanticModel);
         }
 
-        fileResult.DiRegistrations.Add(new DiRegistrationInfo(
-            kind,
-            serviceType ?? "(unknown)",
-            implementationType,
-            fileResult.FileName,
-            line,
-            raw));
+        fileResult.DiRegistrations.Add(new DiRegistrationInfo(kind, serviceType ?? "(unknown)", implementationType, fileResult.FileName, line, raw));
     }
 
     private static bool IsDiMethod(string methodName, string containingType) {
@@ -129,17 +109,12 @@ internal static class DiRegistrationCollector {
 
     private static string? TryResolveTypeLikeArgument(ArgumentSyntax argument, SemanticModel model) {
         if (argument.Expression is TypeOfExpressionSyntax typeOfExpr) {
-            return model.GetTypeInfo(typeOfExpr.Type).Type?
-                .ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat)
-                .Replace("global::", "")
-                   ?? typeOfExpr.Type.ToString();
+            return model.GetTypeInfo(typeOfExpr.Type).Type?.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat).Replace("global::", "") ?? typeOfExpr.Type.ToString();
         }
 
         var typeInfo = model.GetTypeInfo(argument.Expression);
         if (typeInfo.Type is not null) {
-            return typeInfo.Type
-                .ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat)
-                .Replace("global::", "");
+            return typeInfo.Type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat).Replace("global::", "");
         }
 
         return argument.Expression.ToString();

@@ -3,8 +3,8 @@
 namespace CodeAtlas.Core.Services;
 
 internal static class AnalyzerOptionsFactory {
-    public static AnalyzerOptions Create(AnalyzerRunRequest request, string solutionPath) {
-        var options = AnalyzerOptions.CreateDefault(solutionPath);
+    public static AnalyzerOptions Create(AnalyzerRunRequest request) {
+        var options = AnalyzerOptions.CreateDefault();
 
         options.UseGitIgnore = request.UseGitIgnore;
         options.MaskSecrets = request.MaskSecrets;

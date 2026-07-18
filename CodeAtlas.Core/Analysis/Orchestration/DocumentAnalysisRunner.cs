@@ -6,12 +6,8 @@ using CodeAtlas.Core.Models;
 
 namespace CodeAtlas.Core.Analysis.Orchestration;
 
-internal sealed class DocumentAnalysisRunner {
-    private readonly AnalyzerOptions _options;
-
-    public DocumentAnalysisRunner(AnalyzerOptions options) {
-        _options = options;
-    }
+internal sealed class DocumentAnalysisRunner(AnalyzerOptions options) {
+    private readonly AnalyzerOptions _options = options;
 
     public CodeFileAnalysisResult Analyze(Document document, SyntaxNode root, SemanticModel semanticModel, string relativeFilePath) {
         var filePath = Path.GetFullPath(document.FilePath!);
@@ -32,8 +28,7 @@ internal sealed class DocumentAnalysisRunner {
         RiskEvaluator.Evaluate(root, fileResult);
 
         var chunkProvider = new SourceTextProvider(sourceCode);
-        fileResult.CodeChunks.AddRange(
-            RoslynTextChunker.Split(root, chunkProvider, _options.MaxCharsPerChunk));
+        fileResult.CodeChunks.AddRange(RoslynTextChunker.Split(root, chunkProvider, _options.MaxCharsPerChunk));
 
         return fileResult;
     }
