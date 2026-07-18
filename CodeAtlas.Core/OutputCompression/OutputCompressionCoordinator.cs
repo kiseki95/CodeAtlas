@@ -58,9 +58,9 @@ internal sealed class OutputCompressionCoordinator {
         var compressedDirectory =
             OutputLayout.GetCompressedDirectory(outputRootDirectory);
 
-        DeleteDirectoryIfExists(compressedDirectory);
-
         try {
+            DeleteDirectoryIfExists(compressedDirectory);
+
             var contexts =
                 await LoadSourceFilesAsync(
                     sourcePaths,
@@ -321,10 +321,13 @@ internal sealed class OutputCompressionCoordinator {
                     statistics.SavingsRatio
             };
         } catch (OperationCanceledException) {
-            DeleteDirectoryIfExists(compressedDirectory);
+            TryDeleteDirectory(compressedDirectory);
             throw;
         } catch (Exception ex) {
-            DeleteDirectoryIfExists(compressedDirectory);
+            // Compression is optional. A stale output directory can be locked
+            // briefly by OneDrive, antivirus software, or Explorer. Cleanup
+            // must not hide the original error or abort the normal export.
+            TryDeleteDirectory(compressedDirectory);
 
             return new OutputCompressionResult {
                 IsEnabled = true,
@@ -451,10 +454,61 @@ internal sealed class OutputCompressionCoordinator {
 
     private static void DeleteDirectoryIfExists(
         string directory) {
-        if (Directory.Exists(directory)) {
-            Directory.Delete(
+        const int maxAttempts = 4;
+
+        for (var attempt = 1; attempt <= maxAttempts; attempt++) {
+            if (!Directory.Exists(directory)) {
+                return;
+            }
+
+            try {
+                ClearReadOnlyAttributes(directory);
+                Directory.Delete(
+                    directory,
+                    recursive: true);
+                return;
+            } catch (Exception ex) when (
+                attempt < maxAttempts &&
+                ex is IOException or UnauthorizedAccessException) {
+                Thread.Sleep(100 * attempt);
+            }
+        }
+    }
+
+    private static void TryDeleteDirectory(string directory) {
+        try {
+            DeleteDirectoryIfExists(directory);
+        } catch (IOException) {
+            // Best-effort cleanup. The next run will retry before writing.
+        } catch (UnauthorizedAccessException) {
+            // Best-effort cleanup. The original failure is more useful.
+        }
+    }
+
+    private static void ClearReadOnlyAttributes(string directory) {
+        foreach (var path in Directory.EnumerateFileSystemEntries(
+                     directory,
+                     "*",
+                     SearchOption.AllDirectories)) {
+            try {
+                var attributes = File.GetAttributes(path);
+                if ((attributes & FileAttributes.ReadOnly) != 0) {
+                    File.SetAttributes(
+                        path,
+                        attributes & ~FileAttributes.ReadOnly);
+                }
+            } catch (FileNotFoundException) {
+                // A synchronizer may remove an entry while it is enumerated.
+            } catch (DirectoryNotFoundException) {
+                // A synchronizer may remove an entry while it is enumerated.
+            }
+        }
+
+        var directoryAttributes = File.GetAttributes(directory);
+        if ((directoryAttributes & FileAttributes.ReadOnly) != 0) {
+            File.SetAttributes(
                 directory,
-                recursive: true);
+                directoryAttributes & ~FileAttributes.ReadOnly);
         }
     }
 

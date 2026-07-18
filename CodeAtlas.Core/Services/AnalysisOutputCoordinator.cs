@@ -11,6 +11,9 @@ internal sealed class AnalysisOutputCoordinator {
         AnalyzerOptions options,
         string outputDirectory,
         CancellationToken cancellationToken = default) {
+        MarkdownExporter.DeleteRedundantStandaloneGraphFiles(
+            outputDirectory);
+
         var currentSnapshot = CodeAtlasSnapshotBuilder.Build(
             analysisResult,
             request.ProjectExportScope,

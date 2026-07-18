@@ -21,20 +21,39 @@ internal static class MarkdownExporter {
             File.WriteAllText(path, BuildProjectMarkdown(project, options), new UTF8Encoding(false));
             exportedPaths.Add(path);
 
-            var namespaceGraphFileName = $"{index:D2}_{SanitizeFileName(project.ProjectName)}.namespace.graph.md";
-            var namespaceGraphPath = Path.Combine(markdownDirectory, namespaceGraphFileName);
-            File.WriteAllText(namespaceGraphPath, BuildProjectNamespaceGraphMarkdown(project), new UTF8Encoding(false));
-            exportedPaths.Add(namespaceGraphPath);
-
-            var classGraphFileName = $"{index:D2}_{SanitizeFileName(project.ProjectName)}.class.graph.md";
-            var classGraphPath = Path.Combine(markdownDirectory, classGraphFileName);
-            File.WriteAllText(classGraphPath, BuildProjectClassGraphMarkdown(project), new UTF8Encoding(false));
-            exportedPaths.Add(classGraphPath);
-
             index++;
         }
 
         return exportedPaths;
+    }
+
+    public static void DeleteRedundantStandaloneGraphFiles(
+        string outputRootDirectory) {
+        var markdownDirectory =
+            OutputLayout.GetMarkdownDirectory(outputRootDirectory);
+
+        if (!Directory.Exists(markdownDirectory)) {
+            return;
+        }
+
+        foreach (var pattern in new[] {
+                     "*.namespace.graph.md",
+                     "*.class.graph.md"
+                 }) {
+            foreach (var path in Directory.EnumerateFiles(
+                         markdownDirectory,
+                         pattern,
+                         SearchOption.TopDirectoryOnly)) {
+                var attributes = File.GetAttributes(path);
+                if ((attributes & FileAttributes.ReadOnly) != 0) {
+                    File.SetAttributes(
+                        path,
+                        attributes & ~FileAttributes.ReadOnly);
+                }
+
+                File.Delete(path);
+            }
+        }
     }
 
     private static string ExportSolutionOverview(SolutionAnalysisResult result, string markdownDirectory) {
@@ -307,39 +326,6 @@ internal static class MarkdownExporter {
         var path = Path.Combine(markdownDirectory, "00_solution-dependency-graph.md");
         File.WriteAllText(path, sb.ToString(), new UTF8Encoding(false));
         return path;
-    }
-
-    private static string BuildProjectNamespaceGraphMarkdown(ProjectAnalysisResult project) {
-        var sb = new StringBuilder();
-
-        sb.AppendLine($"# {project.ProjectName} Namespace Dependency Graph");
-        sb.AppendLine();
-        sb.AppendLine($"- プロジェクト: {NormalizeSlashes(project.RelativeProjectPath)}");
-        sb.AppendLine($"- レイヤー: {project.LayerName ?? "(未判定)"}");
-        sb.AppendLine();
-
-        sb.AppendLine("## Mermaid Graph");
-        sb.AppendLine();
-        sb.AppendLine(DependencyGraphExporter.BuildProjectNamespaceGraph(project));
-
-        return sb.ToString();
-    }
-
-    private static string BuildProjectClassGraphMarkdown(ProjectAnalysisResult project) {
-        var sb = new StringBuilder();
-
-        sb.AppendLine($"# {project.ProjectName} Filtered Class Dependency Graph");
-        sb.AppendLine();
-        sb.AppendLine($"- プロジェクト: {NormalizeSlashes(project.RelativeProjectPath)}");
-        sb.AppendLine($"- レイヤー: {project.LayerName ?? "(未判定)"}");
-        sb.AppendLine("- 備考: System / Microsoft / 汎用コレクション等は除外");
-        sb.AppendLine();
-
-        sb.AppendLine("## Mermaid Graph");
-        sb.AppendLine();
-        sb.AppendLine(DependencyGraphExporter.BuildFilteredClassGraph(project));
-
-        return sb.ToString();
     }
 
     private static void AppendCodeFileContent(StringBuilder sb, CodeFileAnalysisResult file, AnalyzerOptions options) {

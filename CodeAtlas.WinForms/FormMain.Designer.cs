@@ -33,7 +33,7 @@
             lblHeaderSubtitle = new Label();
             lblHeaderTitle = new Label();
             mainLayout = new TableLayoutPanel();
-            pathCard = new Panel();
+            pathCard = new ModernCardPanel();
             pathLayout = new TableLayoutPanel();
             btnBrowseOutputDirectory = new Button();
             txtOutputDirectory = new TextBox();
@@ -44,7 +44,7 @@
             lblPathHelp = new Label();
             lblPathSection = new Label();
             middleLayout = new TableLayoutPanel();
-            groupBoxProjectSelection = new GroupBox();
+            groupBoxProjectSelection = new ModernGroupBox();
             projectLayout = new TableLayoutPanel();
             projectHeaderLayout = new TableLayoutPanel();
             cmbProjectExportScope = new ComboBox();
@@ -55,25 +55,25 @@
             btnClearProjectSelection = new Button();
             btnSelectAllProjects = new Button();
             btnReloadProjects = new Button();
-            optionsCard = new Panel();
+            optionsCard = new ModernCardPanel();
             optionsLayout = new TableLayoutPanel();
             lblOptionsHelp = new Label();
             lblOptionsSection = new Label();
-            groupBox2 = new GroupBox();
+            groupBox2 = new ModernGroupBox();
             analysisOptionsLayout = new TableLayoutPanel();
             chkUseGitIgnore = new CheckBox();
             chkMaskSecrets = new CheckBox();
             label4 = new Label();
             numMaxCharsPerChunk = new NumericUpDown();
-            groupBox3 = new GroupBox();
+            groupBox3 = new ModernGroupBox();
             zipOptionsLayout = new TableLayoutPanel();
             cmbZipOutputMode = new ComboBox();
             chkOpenAfterZip = new CheckBox();
-            reviewCard = new Panel();
+            reviewCard = new ModernCardPanel();
             txtAdditionalReviewRequirements = new TextBox();
             lblReviewHelp = new Label();
             label = new Label();
-            logCard = new Panel();
+            logCard = new ModernCardPanel();
             logLayout = new TableLayoutPanel();
             label3 = new Label();
             lblLogHelp = new Label();
@@ -200,9 +200,9 @@
             mainLayout.Name = "mainLayout";
             mainLayout.Padding = new Padding(20, 18, 20, 14);
             mainLayout.RowCount = 4;
-            mainLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 135F));
-            mainLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 270F));
-            mainLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 110F));
+            mainLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 170F));
+            mainLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 315F));
+            mainLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 105F));
             mainLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
             mainLayout.Size = new Size(1184, 753);
             mainLayout.TabIndex = 2;
@@ -210,17 +210,16 @@
             // pathCard
             // 
             pathCard.BackColor = Color.White;
-            pathCard.BorderStyle = BorderStyle.FixedSingle;
             pathCard.Controls.Add(pathLayout);
             pathCard.Controls.Add(lblPathHelp);
             pathCard.Controls.Add(lblPathSection);
             pathCard.Dock = DockStyle.Fill;
             pathCard.Location = new Point(23, 21);
             pathCard.Margin = new Padding(3, 3, 3, 10);
-            pathCard.MinimumSize = new Size(0, 125);
+            pathCard.MinimumSize = new Size(0, 155);
             pathCard.Name = "pathCard";
             pathCard.Padding = new Padding(18, 14, 18, 14);
-            pathCard.Size = new Size(1138, 125);
+            pathCard.Size = new Size(1138, 157);
             pathCard.TabIndex = 0;
             // 
             // pathLayout
@@ -343,13 +342,13 @@
             middleLayout.Controls.Add(groupBoxProjectSelection, 0, 0);
             middleLayout.Controls.Add(optionsCard, 1, 0);
             middleLayout.Dock = DockStyle.Fill;
-            middleLayout.Location = new Point(20, 153);
+            middleLayout.Location = new Point(20, 188);
             middleLayout.Margin = new Padding(0);
-            middleLayout.MinimumSize = new Size(0, 250);
+            middleLayout.MinimumSize = new Size(0, 295);
             middleLayout.Name = "middleLayout";
             middleLayout.RowCount = 1;
             middleLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
-            middleLayout.Size = new Size(1144, 270);
+            middleLayout.Size = new Size(1144, 315);
             middleLayout.TabIndex = 1;
             // 
             // groupBoxProjectSelection
@@ -363,7 +362,7 @@
             groupBoxProjectSelection.Margin = new Padding(3, 3, 7, 10);
             groupBoxProjectSelection.Name = "groupBoxProjectSelection";
             groupBoxProjectSelection.Padding = new Padding(16, 12, 16, 14);
-            groupBoxProjectSelection.Size = new Size(699, 257);
+            groupBoxProjectSelection.Size = new Size(699, 302);
             groupBoxProjectSelection.TabIndex = 0;
             groupBoxProjectSelection.TabStop = false;
             groupBoxProjectSelection.Text = "2  対象プロジェクト";
@@ -382,7 +381,7 @@
             projectLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 67F));
             projectLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
             projectLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 43F));
-            projectLayout.Size = new Size(667, 204);
+            projectLayout.Size = new Size(667, 249);
             projectLayout.TabIndex = 0;
             // 
             // projectHeaderLayout
@@ -451,7 +450,7 @@
             checkedListBoxProjects.IntegralHeight = false;
             checkedListBoxProjects.Location = new Point(3, 70);
             checkedListBoxProjects.Name = "checkedListBoxProjects";
-            checkedListBoxProjects.Size = new Size(661, 88);
+            checkedListBoxProjects.Size = new Size(661, 133);
             checkedListBoxProjects.TabIndex = 3;
             // 
             // projectButtonFlow
@@ -461,7 +460,7 @@
             projectButtonFlow.Controls.Add(btnReloadProjects);
             projectButtonFlow.Dock = DockStyle.Fill;
             projectButtonFlow.FlowDirection = FlowDirection.RightToLeft;
-            projectButtonFlow.Location = new Point(0, 161);
+            projectButtonFlow.Location = new Point(0, 206);
             projectButtonFlow.Margin = new Padding(0);
             projectButtonFlow.Name = "projectButtonFlow";
             projectButtonFlow.Padding = new Padding(0, 5, 0, 0);
@@ -502,14 +501,13 @@
             // optionsCard
             // 
             optionsCard.BackColor = Color.White;
-            optionsCard.BorderStyle = BorderStyle.FixedSingle;
             optionsCard.Controls.Add(optionsLayout);
             optionsCard.Dock = DockStyle.Fill;
             optionsCard.Location = new Point(712, 3);
             optionsCard.Margin = new Padding(3, 3, 3, 10);
             optionsCard.Name = "optionsCard";
             optionsCard.Padding = new Padding(16, 12, 16, 14);
-            optionsCard.Size = new Size(429, 257);
+            optionsCard.Size = new Size(429, 302);
             optionsCard.TabIndex = 1;
             // 
             // optionsLayout
@@ -526,9 +524,9 @@
             optionsLayout.RowCount = 4;
             optionsLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 30F));
             optionsLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 35F));
-            optionsLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 58F));
-            optionsLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 42F));
-            optionsLayout.Size = new Size(395, 229);
+            optionsLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 120F));
+            optionsLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
+            optionsLayout.Size = new Size(397, 276);
             optionsLayout.TabIndex = 0;
             // 
             // lblOptionsHelp
@@ -554,6 +552,7 @@
             // 
             // groupBox2
             // 
+            groupBox2.BackColor = Color.White;
             groupBox2.Controls.Add(analysisOptionsLayout);
             groupBox2.Dock = DockStyle.Fill;
             groupBox2.Font = new Font("Segoe UI", 9F, FontStyle.Bold);
@@ -561,7 +560,7 @@
             groupBox2.Location = new Point(3, 68);
             groupBox2.Name = "groupBox2";
             groupBox2.Padding = new Padding(10, 8, 10, 8);
-            groupBox2.Size = new Size(389, 89);
+            groupBox2.Size = new Size(391, 114);
             groupBox2.TabIndex = 2;
             groupBox2.TabStop = false;
             groupBox2.Text = "解析";
@@ -581,7 +580,7 @@
             analysisOptionsLayout.RowCount = 2;
             analysisOptionsLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 50F));
             analysisOptionsLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 50F));
-            analysisOptionsLayout.Size = new Size(369, 49);
+            analysisOptionsLayout.Size = new Size(371, 74);
             analysisOptionsLayout.TabIndex = 0;
             // 
             // chkUseGitIgnore
@@ -589,9 +588,9 @@
             chkUseGitIgnore.Anchor = AnchorStyles.Left;
             chkUseGitIgnore.AutoSize = true;
             chkUseGitIgnore.Font = new Font("Segoe UI", 9F);
-            chkUseGitIgnore.Location = new Point(3, 3);
+            chkUseGitIgnore.Location = new Point(3, 4);
             chkUseGitIgnore.Name = "chkUseGitIgnore";
-            chkUseGitIgnore.Size = new Size(171, 18);
+            chkUseGitIgnore.Size = new Size(171, 29);
             chkUseGitIgnore.TabIndex = 0;
             chkUseGitIgnore.Text = ".gitignore を適用";
             toolTip1.SetToolTip(chkUseGitIgnore, ".gitignore に一致するファイルを解析対象から除外します");
@@ -602,9 +601,9 @@
             chkMaskSecrets.Anchor = AnchorStyles.Left;
             chkMaskSecrets.AutoSize = true;
             chkMaskSecrets.Font = new Font("Segoe UI", 9F);
-            chkMaskSecrets.Location = new Point(209, 3);
+            chkMaskSecrets.Location = new Point(210, 4);
             chkMaskSecrets.Name = "chkMaskSecrets";
-            chkMaskSecrets.Size = new Size(157, 18);
+            chkMaskSecrets.Size = new Size(158, 29);
             chkMaskSecrets.TabIndex = 1;
             chkMaskSecrets.Text = "機密情報をマスク";
             toolTip1.SetToolTip(chkMaskSecrets, "検出したシークレットや接続情報を出力時にマスキングします");
@@ -615,7 +614,7 @@
             label4.Anchor = AnchorStyles.Left;
             label4.AutoSize = true;
             label4.Font = new Font("Segoe UI", 9F);
-            label4.Location = new Point(3, 24);
+            label4.Location = new Point(3, 43);
             label4.Name = "label4";
             label4.Size = new Size(162, 25);
             label4.TabIndex = 2;
@@ -626,11 +625,11 @@
             numMaxCharsPerChunk.Anchor = AnchorStyles.Left | AnchorStyles.Right;
             numMaxCharsPerChunk.Font = new Font("Segoe UI", 9F);
             numMaxCharsPerChunk.Increment = new decimal(new int[] { 1000, 0, 0, 0 });
-            numMaxCharsPerChunk.Location = new Point(209, 27);
+            numMaxCharsPerChunk.Location = new Point(210, 40);
             numMaxCharsPerChunk.Maximum = new decimal(new int[] { 1000000, 0, 0, 0 });
             numMaxCharsPerChunk.Minimum = new decimal(new int[] { 1, 0, 0, 0 });
             numMaxCharsPerChunk.Name = "numMaxCharsPerChunk";
-            numMaxCharsPerChunk.Size = new Size(157, 31);
+            numMaxCharsPerChunk.Size = new Size(158, 31);
             numMaxCharsPerChunk.TabIndex = 3;
             numMaxCharsPerChunk.TextAlign = HorizontalAlignment.Right;
             numMaxCharsPerChunk.ThousandsSeparator = true;
@@ -638,14 +637,15 @@
             // 
             // groupBox3
             // 
+            groupBox3.BackColor = Color.White;
             groupBox3.Controls.Add(zipOptionsLayout);
             groupBox3.Dock = DockStyle.Fill;
             groupBox3.Font = new Font("Segoe UI", 9F, FontStyle.Bold);
             groupBox3.ForeColor = Color.FromArgb(48, 61, 78);
-            groupBox3.Location = new Point(3, 163);
+            groupBox3.Location = new Point(3, 188);
             groupBox3.Name = "groupBox3";
             groupBox3.Padding = new Padding(10, 8, 10, 8);
-            groupBox3.Size = new Size(389, 63);
+            groupBox3.Size = new Size(391, 85);
             groupBox3.TabIndex = 3;
             groupBox3.TabStop = false;
             groupBox3.Text = "アーカイブ";
@@ -662,7 +662,7 @@
             zipOptionsLayout.Name = "zipOptionsLayout";
             zipOptionsLayout.RowCount = 1;
             zipOptionsLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
-            zipOptionsLayout.Size = new Size(369, 23);
+            zipOptionsLayout.Size = new Size(371, 45);
             zipOptionsLayout.TabIndex = 0;
             // 
             // cmbZipOutputMode
@@ -671,9 +671,9 @@
             cmbZipOutputMode.DropDownStyle = ComboBoxStyle.DropDownList;
             cmbZipOutputMode.Font = new Font("Segoe UI", 9F);
             cmbZipOutputMode.FormattingEnabled = true;
-            cmbZipOutputMode.Location = new Point(3, 3);
+            cmbZipOutputMode.Location = new Point(3, 6);
             cmbZipOutputMode.Name = "cmbZipOutputMode";
-            cmbZipOutputMode.Size = new Size(171, 33);
+            cmbZipOutputMode.Size = new Size(172, 33);
             cmbZipOutputMode.TabIndex = 0;
             // 
             // chkOpenAfterZip
@@ -681,9 +681,9 @@
             chkOpenAfterZip.Anchor = AnchorStyles.Left;
             chkOpenAfterZip.AutoSize = true;
             chkOpenAfterZip.Font = new Font("Segoe UI", 9F);
-            chkOpenAfterZip.Location = new Point(180, 3);
+            chkOpenAfterZip.Location = new Point(181, 8);
             chkOpenAfterZip.Name = "chkOpenAfterZip";
-            chkOpenAfterZip.Size = new Size(186, 17);
+            chkOpenAfterZip.Size = new Size(187, 29);
             chkOpenAfterZip.TabIndex = 1;
             chkOpenAfterZip.Text = "完了後に保存先を表示";
             chkOpenAfterZip.UseVisualStyleBackColor = true;
@@ -691,12 +691,11 @@
             // reviewCard
             // 
             reviewCard.BackColor = Color.White;
-            reviewCard.BorderStyle = BorderStyle.FixedSingle;
             reviewCard.Controls.Add(txtAdditionalReviewRequirements);
             reviewCard.Controls.Add(lblReviewHelp);
             reviewCard.Controls.Add(label);
             reviewCard.Dock = DockStyle.Fill;
-            reviewCard.Location = new Point(23, 426);
+            reviewCard.Location = new Point(23, 506);
             reviewCard.Margin = new Padding(3, 3, 3, 8);
             reviewCard.MinimumSize = new Size(0, 100);
             reviewCard.Name = "reviewCard";
@@ -742,14 +741,13 @@
             // logCard
             // 
             logCard.BackColor = Color.White;
-            logCard.BorderStyle = BorderStyle.FixedSingle;
             logCard.Controls.Add(logLayout);
             logCard.Dock = DockStyle.Fill;
-            logCard.Location = new Point(23, 536);
-            logCard.MinimumSize = new Size(0, 180);
+            logCard.Location = new Point(23, 611);
+            logCard.MinimumSize = new Size(0, 140);
             logCard.Name = "logCard";
             logCard.Padding = new Padding(18, 12, 18, 14);
-            logCard.Size = new Size(1138, 200);
+            logCard.Size = new Size(1138, 140);
             logCard.TabIndex = 3;
             // 
             // logLayout
@@ -767,7 +765,7 @@
             logLayout.RowCount = 2;
             logLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 34F));
             logLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
-            logLayout.Size = new Size(1100, 172);
+            logLayout.Size = new Size(1102, 114);
             logLayout.TabIndex = 0;
             // 
             // label3
@@ -809,7 +807,7 @@
             txtLog.Name = "txtLog";
             txtLog.ReadOnly = true;
             txtLog.ScrollBars = ScrollBars.Both;
-            txtLog.Size = new Size(1100, 130);
+            txtLog.Size = new Size(1102, 72);
             txtLog.TabIndex = 2;
             txtLog.WordWrap = false;
             // 
@@ -985,7 +983,7 @@
         private StatusStrip statusStrip1;
         private ToolStripProgressBar toolStripProgressBar;
         private ToolStripStatusLabel lblStatus;
-        private GroupBox groupBox2;
+        private ModernGroupBox groupBox2;
         private NumericUpDown numMaxCharsPerChunk;
         private CheckBox chkMaskSecrets;
         private CheckBox chkUseGitIgnore;
@@ -993,12 +991,12 @@
         private TextBox txtAdditionalReviewRequirements;
         private Label label;
         private Button btnOpenOutput;
-        private GroupBox groupBox3;
+        private ModernGroupBox groupBox3;
         private CheckBox chkOpenAfterZip;
         private ComboBox cmbZipOutputMode;
         private Label label4;
         private ToolStripMenuItem aboutToolStripMenuItem;
-        private GroupBox groupBoxProjectSelection;
+        private ModernGroupBox groupBoxProjectSelection;
         private Label lblProjectExportScope;
         private ComboBox cmbProjectExportScope;
         private CheckBox chkIncludeReferencedProjects;
@@ -1010,7 +1008,7 @@
         private Label lblHeaderSubtitle;
         private Label lblHeaderTitle;
         private TableLayoutPanel mainLayout;
-        private Panel pathCard;
+        private ModernCardPanel pathCard;
         private TableLayoutPanel pathLayout;
         private Label lblPathHelp;
         private Label lblPathSection;
@@ -1018,15 +1016,15 @@
         private TableLayoutPanel projectLayout;
         private TableLayoutPanel projectHeaderLayout;
         private FlowLayoutPanel projectButtonFlow;
-        private Panel optionsCard;
+        private ModernCardPanel optionsCard;
         private TableLayoutPanel optionsLayout;
         private Label lblOptionsHelp;
         private Label lblOptionsSection;
         private TableLayoutPanel analysisOptionsLayout;
         private TableLayoutPanel zipOptionsLayout;
-        private Panel reviewCard;
+        private ModernCardPanel reviewCard;
         private Label lblReviewHelp;
-        private Panel logCard;
+        private ModernCardPanel logCard;
         private TableLayoutPanel logLayout;
         private Label lblLogHelp;
         private Panel actionPanel;

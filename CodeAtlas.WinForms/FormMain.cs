@@ -3,6 +3,7 @@ using CodeAtlas.Core.Services;
 using CodeAtlas.WinForms.Models;
 using CodeAtlas.WinForms.Services;
 using System.Diagnostics;
+using System.Drawing.Drawing2D;
 
 namespace CodeAtlas.WinForms;
 
@@ -20,10 +21,17 @@ public partial class FormMain : Form {
 
 
     private void ApplyVisualStyle() {
-        var accent = Color.FromArgb(39, 110, 241);
-        var accentHover = Color.FromArgb(30, 91, 211);
-        var neutralBorder = Color.FromArgb(205, 213, 224);
-        var neutralHover = Color.FromArgb(237, 241, 246);
+        var accent = Color.FromArgb(79, 70, 229);
+        var accentHover = Color.FromArgb(67, 56, 202);
+        var neutralBorder = Color.FromArgb(203, 213, 225);
+        var neutralHover = Color.FromArgb(241, 245, 249);
+
+        BackColor = Color.FromArgb(248, 250, 252);
+        mainLayout.BackColor = BackColor;
+
+        headerPanel.Paint += PaintHeaderGradient;
+        headerPanel.Resize += (_, _) => headerPanel.Invalidate();
+        actionPanel.Paint += PaintActionPanelBorder;
 
         ConfigurePrimaryButton(btnRun, accent, accentHover);
 
@@ -41,6 +49,23 @@ public partial class FormMain : Form {
         txtSolutionPath.BackColor = Color.White;
         txtOutputDirectory.BackColor = Color.White;
         txtAdditionalReviewRequirements.BackColor = Color.White;
+        txtLog.BorderStyle = BorderStyle.None;
+
+        foreach (var input in new Control[] {
+            txtSolutionPath,
+            txtOutputDirectory,
+            txtAdditionalReviewRequirements,
+            cmbProjectExportScope,
+            cmbZipOutputMode,
+            numMaxCharsPerChunk,
+            checkedListBoxProjects
+        }) {
+            input.BackColor = Color.FromArgb(252, 253, 255);
+        }
+
+        cmbProjectExportScope.FlatStyle = FlatStyle.Flat;
+        cmbZipOutputMode.FlatStyle = FlatStyle.Flat;
+        checkedListBoxProjects.BorderStyle = BorderStyle.FixedSingle;
         DoubleBuffered = true;
     }
 
@@ -53,6 +78,7 @@ public partial class FormMain : Form {
         button.BackColor = backColor;
         button.ForeColor = Color.White;
         button.Cursor = Cursors.Hand;
+        ApplyRoundedButton(button, 8);
     }
 
     private static void ConfigureSecondaryButton(Button button, Color borderColor, Color hoverColor) {
@@ -65,6 +91,29 @@ public partial class FormMain : Form {
         button.BackColor = Color.White;
         button.ForeColor = Color.FromArgb(48, 61, 78);
         button.Cursor = Cursors.Hand;
+        ApplyRoundedButton(button, 7);
+    }
+
+    private static void ApplyRoundedButton(Button button, int radius) {
+        void UpdateRegion() =>
+            ModernGeometry.ApplyRoundedRegion(button, radius);
+
+        button.Resize += (_, _) => UpdateRegion();
+        UpdateRegion();
+    }
+
+    private void PaintHeaderGradient(object? sender, PaintEventArgs e) {
+        using var gradient = new LinearGradientBrush(
+            headerPanel.ClientRectangle,
+            Color.FromArgb(15, 23, 42),
+            Color.FromArgb(30, 58, 95),
+            LinearGradientMode.Horizontal);
+        e.Graphics.FillRectangle(gradient, headerPanel.ClientRectangle);
+    }
+
+    private void PaintActionPanelBorder(object? sender, PaintEventArgs e) {
+        using var pen = new Pen(Color.FromArgb(226, 232, 240));
+        e.Graphics.DrawLine(pen, 0, 0, actionPanel.Width, 0);
     }
 
     private void InitializeScreen() {
