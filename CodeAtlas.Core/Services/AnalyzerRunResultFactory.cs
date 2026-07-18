@@ -8,7 +8,6 @@ internal static class AnalyzerRunResultFactory {
             SolutionPath = solutionPath,
             OutputDirectory = directories.Root,
             MarkdownDirectory = directories.Markdown,
-            ReviewPackagesDirectory = directories.ReviewPackages,
             ArchivesDirectory = directories.Archives,
             MetadataDirectory = directories.Metadata,
             DiffReviewDirectory = directories.DiffReview,
@@ -19,8 +18,6 @@ internal static class AnalyzerRunResultFactory {
             ZipArchivePath = zipArchivePath,
             ExportedMarkdownPaths =
                 outputPreparation.ExportedMarkdownPaths,
-            ExportedReviewPackagePaths =
-                outputPreparation.ExportedReviewPackagePaths,
             ExportedMetadataPaths = exportedMetadataPaths,
             ExportedCompressedPaths =
                 compression.GeneratedArtifactPaths,

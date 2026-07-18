@@ -339,7 +339,6 @@ public partial class FormMain : Form {
                 AppendLog($"ZIP: {result.ZipArchivePath}");
             }
             AppendLog($"Markdown: {result.MarkdownDirectory}");
-            AppendLog($"ReviewPackages: {result.ReviewPackagesDirectory}");
             AppendLog($"Archives: {result.ArchivesDirectory}");
             AppendLog($"Completed in {sw.Elapsed.TotalSeconds:F2} sec");
             if (request.SnapshotDiffMode != SnapshotDiffMode.None) {

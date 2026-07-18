@@ -31,11 +31,7 @@ public sealed class AnalyzerApplicationService {
             logger?.Info("Snapshot diff changed files: " + outputPreparation.SnapshotDiff.ChangedFiles.Count());
         }
 
-        var generatedContentPaths = outputPreparation
-            .ExportedMarkdownPaths
-            .Concat(outputPreparation.ExportedReviewPackagePaths)
-            .Distinct(StringComparer.OrdinalIgnoreCase)
-            .ToArray();
+        var generatedContentPaths = outputPreparation.ExportedMarkdownPaths.Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
 
         progress?.Report("LLM 出力をトークン圧縮しています...", 94);
 

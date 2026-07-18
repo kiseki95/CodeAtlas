@@ -5,7 +5,6 @@ public sealed class AnalyzerRunResult {
     public string OutputDirectory { get; set; } = "";
 
     public string MarkdownDirectory { get; set; } = "";
-    public string ReviewPackagesDirectory { get; set; } = "";
     public string ArchivesDirectory { get; set; } = "";
     public string MetadataDirectory { get; set; } = "";
     public string DiffReviewDirectory { get; set; } = "";
@@ -17,9 +16,6 @@ public sealed class AnalyzerRunResult {
     public string? ZipArchivePath { get; set; }
 
     public IReadOnlyList<string> ExportedMarkdownPaths { get; set; } =
-        Array.Empty<string>();
-
-    public IReadOnlyList<string> ExportedReviewPackagePaths { get; set; } =
         Array.Empty<string>();
 
     public IReadOnlyList<string> ExportedMetadataPaths { get; set; } =

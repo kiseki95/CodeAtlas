@@ -5,12 +5,11 @@
 Ready](https://img.shields.io/badge/AI-Code%20Review%20Ready-purple)
 ![Platform](https://img.shields.io/badge/platform-Windows-lightgrey)
 
-Analyze .NET solutions and generate **AI‑ready code review packages**.
+Analyze .NET solutions and generate **AI-ready structured documentation**.
 
 CodeAtlas is a Roslyn‑powered analysis tool that extracts architecture,
 dependencies, and complexity information from a .NET solution and
-exports structured Markdown documentation and review bundles optimized
-for AI‑assisted analysis.
+exports structured Markdown documentation optimized for AI-assisted analysis.
 
 ------------------------------------------------------------------------
 
@@ -20,7 +19,6 @@ for AI‑assisted analysis.
 ソリューション構造・依存関係・名前空間・コード複雑度などを解析し、
 
 -   Markdown ドキュメント
--   AIコードレビュー用パッケージ
 
 を生成します。
 
@@ -90,17 +88,6 @@ Generates documentation including:
 
 ------------------------------------------------------------------------
 
-## AI Code Review Package / AIレビュー用パッケージ生成
-
-Optimized outputs for LLM-based analysis.
-
--   Architecture review materials
--   High‑risk code chunk extraction
--   Top risk file listing
--   Packaged review archive (ZIP)
-
-------------------------------------------------------------------------
-
 # Quick Start / クイックスタート
 
 1.  Download the latest release
@@ -114,12 +101,10 @@ Optimized outputs for LLM-based analysis.
 # Example Output / 出力例
 
     analysis/
-     ├ solution_overview.md
-     ├ dependency_graph.md
-     ├ namespace_graph.md
-     ├ class_relationships.md
-     ├ high_risk_files.md
-     └ review_package.zip
+     ├ markdown/
+     ├ compressed/
+     ├ metadata/
+     └ archives/
 
 ------------------------------------------------------------------------
 
@@ -154,7 +139,7 @@ complexity code - potential bugs
 flowchart TD
 A[Roslyn Analyzer] --> B[SolutionAnalysisResult]
 B --> C[MarkdownExporter]
-B --> D[ReviewPackageExporter]
+C --> D[OutputCompressionCoordinator]
 D --> E[ZipArchiveExporter]
 ```
 

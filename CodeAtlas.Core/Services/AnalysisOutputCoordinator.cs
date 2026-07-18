@@ -13,13 +13,10 @@ internal sealed class AnalysisOutputCoordinator {
         var baselineSnapshot = await LoadBaselineAsync(request, outputDirectory, cancellationToken);
 
         IReadOnlyList<string> exportedMarkdownPaths;
-        IReadOnlyList<string> exportedReviewPackagePaths;
         SnapshotDiffResult? snapshotDiff = null;
 
         if (request.SnapshotDiffMode == SnapshotDiffMode.None) {
             exportedMarkdownPaths = MarkdownExporter.Export(analysisResult, outputDirectory, options);
-
-            exportedReviewPackagePaths = ReviewPackageExporter.Export(analysisResult, outputDirectory, options);
         } else {
             if (baselineSnapshot is null) {
                 if (request.RequireBaselineSnapshot) {
@@ -32,15 +29,12 @@ internal sealed class AnalysisOutputCoordinator {
             snapshotDiff = CodeAtlasSnapshotComparer.Compare(baselineSnapshot, currentSnapshot);
 
             exportedMarkdownPaths = SnapshotDiffReviewExporter.Export(analysisResult, snapshotDiff, outputDirectory, options);
-
-            exportedReviewPackagePaths = Array.Empty<string>();
         }
 
         var stagedSnapshotPath = await CodeAtlasSnapshotStore.StageHistoryAsync(currentSnapshot, outputDirectory, cancellationToken);
 
         return new AnalysisOutputPreparation {
             ExportedMarkdownPaths = exportedMarkdownPaths,
-            ExportedReviewPackagePaths = exportedReviewPackagePaths,
             ExportedMetadataPaths = [stagedSnapshotPath],
             StagedSnapshotPath = stagedSnapshotPath,
             SnapshotDiff = snapshotDiff
