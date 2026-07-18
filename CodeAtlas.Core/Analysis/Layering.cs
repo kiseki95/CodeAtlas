@@ -1,4 +1,4 @@
-﻿using CodeAtlas.Core.Models;
+using CodeAtlas.Core.Models;
 
 namespace CodeAtlas.Core.Analysis;
 
@@ -37,15 +37,10 @@ internal static class Layering {
                     continue;
                 }
 
-                var allowed = rule.AllowedDependencies.Any(x =>
-                    string.Equals(x, depProject.LayerName, StringComparison.OrdinalIgnoreCase));
+                var allowed = rule.AllowedDependencies.Any(x => string.Equals(x, depProject.LayerName, StringComparison.OrdinalIgnoreCase));
 
                 if (!allowed) {
-                    result.Add(new DependencyViolation(
-                        project.ProjectName,
-                        project.LayerName,
-                        depProject.ProjectName,
-                        depProject.LayerName));
+                    result.Add(new DependencyViolation(project.ProjectName, project.LayerName, depProject.ProjectName, depProject.LayerName));
                 }
             }
         }

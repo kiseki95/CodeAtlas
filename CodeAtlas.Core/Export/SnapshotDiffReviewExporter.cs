@@ -29,12 +29,8 @@ internal static class SnapshotDiffReviewExporter {
         builder.AppendLine("# Snapshot Diff Overview");
         builder.AppendLine();
         builder.AppendLine($"- Solution: {result.SolutionName}");
-        builder.AppendLine(
-            $"- Baseline generated at: " +
-            FormatDate(diff.BaselineSnapshot?.GeneratedAt));
-        builder.AppendLine(
-            $"- Current generated at: " +
-            $"{diff.CurrentSnapshot.GeneratedAt:yyyy-MM-dd HH:mm:ss zzz}");
+        builder.AppendLine($"- Baseline generated at: " + FormatDate(diff.BaselineSnapshot?.GeneratedAt));
+        builder.AppendLine($"- Current generated at: " + $"{diff.CurrentSnapshot.GeneratedAt:yyyy-MM-dd HH:mm:ss zzz}");
         AppendChangeCounts(builder, changedFiles);
         builder.AppendLine();
         builder.AppendLine("## Snapshot Compatibility");

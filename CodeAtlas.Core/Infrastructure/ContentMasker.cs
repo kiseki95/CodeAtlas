@@ -1,4 +1,4 @@
-﻿using System.Text.RegularExpressions;
+using System.Text.RegularExpressions;
 
 namespace CodeAtlas.Core.Infrastructure;
 
@@ -33,19 +33,13 @@ internal static class ContentMasker {
             });
         }
 
-        masked = Regex.Replace(masked,
-            @"(?im)(?<prefix>[?&](?:token|access_token|refresh_token|sig)=)(?<value>[^&\s""]+)",
-            "${prefix}<MASKED:TOKEN>");
+        masked = Regex.Replace(masked, @"(?im)(?<prefix>[?&](?:token|access_token|refresh_token|sig)=)(?<value>[^&\s""]+)", "${prefix}<MASKED:TOKEN>");
 
-        masked = Regex.Replace(masked,
-            @"(?im)(?<![A-Za-z0-9._%+-])([A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,})(?![A-Za-z0-9._%+-])",
-            "<MASKED:EMAIL>");
+        masked = Regex.Replace(masked, @"(?im)(?<![A-Za-z0-9._%+-])([A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,})(?![A-Za-z0-9._%+-])", "<MASKED:EMAIL>");
 
         masked = MaskUncPaths(masked);
 
-        masked = Regex.Replace(masked,
-            @"(?im)\b(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)\b",
-            "<MASKED:IPV4>");
+        masked = Regex.Replace(masked, @"(?im)\b(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)\b", "<MASKED:IPV4>");
 
         foreach (var pattern in options.AdditionalMaskRegex) {
             if (string.IsNullOrWhiteSpace(pattern)) {
@@ -63,9 +57,6 @@ internal static class ContentMasker {
         // "\\\\server\\share\\path"
         // @"\\server\share\path"
         // 通常の C:\path は対象外
-        return Regex.Replace(
-            input,
-            @"\\\\\\\\[A-Za-z0-9._$ -]+\\\\[A-Za-z0-9._$ \-]+(?:\\\\[A-Za-z0-9._$ \-]+)*",
-            "<MASKED:UNC_PATH>");
+        return Regex.Replace(input, @"\\\\\\\\[A-Za-z0-9._$ -]+\\\\[A-Za-z0-9._$ \-]+(?:\\\\[A-Za-z0-9._$ \-]+)*", "<MASKED:UNC_PATH>");
     }
 }

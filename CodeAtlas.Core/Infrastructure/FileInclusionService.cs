@@ -1,13 +1,11 @@
-﻿using CodeAtlas.Core.Models;
+using CodeAtlas.Core.Models;
 using System.Collections.Concurrent;
 
 namespace CodeAtlas.Core.Infrastructure;
 
 internal sealed class FileInclusionService {
     private static readonly HashSet<string>
-        AlwaysExcludedDirectoryNames = new(
-            [".git"],
-            StringComparer.OrdinalIgnoreCase);
+        AlwaysExcludedDirectoryNames = new([".git"], StringComparer.OrdinalIgnoreCase);
 
     private readonly string _solutionDir;
     private readonly AnalyzerOptions _options;
@@ -16,10 +14,7 @@ internal sealed class FileInclusionService {
     // 同じパスへの判定を何度も繰り返さない
     private readonly ConcurrentDictionary<string, bool> _includeCache = new(StringComparer.OrdinalIgnoreCase);
 
-    public FileInclusionService(
-        string solutionDir,
-        AnalyzerOptions options,
-        GitIgnoreMatcher gitIgnoreMatcher) {
+    public FileInclusionService(string solutionDir, AnalyzerOptions options, GitIgnoreMatcher gitIgnoreMatcher) {
         _solutionDir = solutionDir;
         _options = options;
         _gitIgnoreMatcher = gitIgnoreMatcher;
@@ -120,20 +115,15 @@ internal sealed class FileInclusionService {
         return false;
     }
 
-    private static IReadOnlyList<string> EnumerateDirectories(
-        string directory) {
-        return EnumerateSafely(() =>
-            Directory.GetDirectories(directory));
+    private static IReadOnlyList<string> EnumerateDirectories(string directory) {
+        return EnumerateSafely(() => Directory.GetDirectories(directory));
     }
 
-    private static IReadOnlyList<string> EnumerateFiles(
-        string directory) {
-        return EnumerateSafely(() =>
-            Directory.GetFiles(directory));
+    private static IReadOnlyList<string> EnumerateFiles(string directory) {
+        return EnumerateSafely(() => Directory.GetFiles(directory));
     }
 
-    private static IReadOnlyList<string> EnumerateSafely(
-        Func<string[]> enumerate) {
+    private static IReadOnlyList<string> EnumerateSafely(Func<string[]> enumerate) {
         try {
             return enumerate();
         } catch (IOException) {

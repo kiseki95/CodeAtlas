@@ -1,11 +1,9 @@
-﻿using CodeAtlas.Core.Models;
+using CodeAtlas.Core.Models;
 
 namespace CodeAtlas.Core.Snapshot;
 
 internal static class CodeAtlasSnapshotComparer {
-    public static SnapshotDiffResult Compare(
-        CodeAtlasSnapshot? baseline,
-        CodeAtlasSnapshot current) {
+    public static SnapshotDiffResult Compare(CodeAtlasSnapshot? baseline, CodeAtlasSnapshot current) {
         var result = new SnapshotDiffResult {
             BaselineSnapshot = baseline,
             CurrentSnapshot = current
@@ -27,16 +25,10 @@ internal static class CodeAtlasSnapshotComparer {
         }
 
         var previousByKey = baseline.Files
-            .ToDictionary(
-                BuildFileKey,
-                x => x,
-                StringComparer.OrdinalIgnoreCase);
+            .ToDictionary(BuildFileKey, x => x, StringComparer.OrdinalIgnoreCase);
 
         var currentByKey = current.Files
-            .ToDictionary(
-                BuildFileKey,
-                x => x,
-                StringComparer.OrdinalIgnoreCase);
+            .ToDictionary(BuildFileKey, x => x, StringComparer.OrdinalIgnoreCase);
 
         foreach (var currentFile in currentByKey.Values
                      .OrderBy(x => BuildFileKey(x), StringComparer.OrdinalIgnoreCase)) {
@@ -54,10 +46,7 @@ internal static class CodeAtlasSnapshotComparer {
                 continue;
             }
 
-            var changeKind = string.Equals(
-                previousFile.ContentHash,
-                currentFile.ContentHash,
-                StringComparison.OrdinalIgnoreCase)
+            var changeKind = string.Equals(previousFile.ContentHash, currentFile.ContentHash, StringComparison.OrdinalIgnoreCase)
                 ? SnapshotChangeKind.Unchanged
                 : SnapshotChangeKind.Modified;
 
@@ -91,9 +80,7 @@ internal static class CodeAtlasSnapshotComparer {
         return result;
     }
 
-    internal static string BuildFileKey(
-        string? projectName,
-        string relativePath) {
+    internal static string BuildFileKey(string? projectName, string relativePath) {
         return $"{projectName ?? ""}\0{Normalize(relativePath)}";
     }
 

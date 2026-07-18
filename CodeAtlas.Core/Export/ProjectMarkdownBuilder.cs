@@ -55,8 +55,7 @@ internal static class ProjectMarkdownBuilder {
         builder.AppendLine();
         AppendPriorityFiles(builder, project);
 
-        if (!string.IsNullOrWhiteSpace(
-                options.AdditionalReviewRequirements)) {
+        if (!string.IsNullOrWhiteSpace(options.AdditionalReviewRequirements)) {
             builder.AppendLine("## AIレビュー追加要件");
             builder.AppendLine();
             builder.AppendLine(options.AdditionalReviewRequirements.Trim());
@@ -164,12 +163,7 @@ internal static class ProjectMarkdownBuilder {
 
     private static void AppendCodeFile(StringBuilder builder, CodeFileAnalysisResult file, AnalyzerOptions options) {
         var chunks = file.CodeChunks.Count > 0
-            ? file.CodeChunks.Select(chunk => new CodeFileChunk {
-                Index = chunk.Index,
-                Kind = chunk.Kind,
-                Hint = chunk.Hint,
-                Content = ContentMasker.Mask(chunk.Content, options)
-            }).ToArray()
+            ? file.CodeChunks.Select(chunk => new CodeFileChunk { Index = chunk.Index, Kind = chunk.Kind, Hint = chunk.Hint, Content = ContentMasker.Mask(chunk.Content, options) }).ToArray()
             : [new CodeFileChunk {
                 Index = 1,
                 Kind = "File",

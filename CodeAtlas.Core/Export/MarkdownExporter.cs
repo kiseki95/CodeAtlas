@@ -74,8 +74,7 @@ internal static class MarkdownExporter {
         var builder = new StringBuilder();
         builder.AppendLine("# ソリューション依存グラフ");
         builder.AppendLine();
-        builder.AppendLine(
-            DependencyGraphExporter.BuildSolutionProjectGraph(result));
+        builder.AppendLine(DependencyGraphExporter.BuildSolutionProjectGraph(result));
         builder.AppendLine();
 
         return GeneratedTextFileWriter.Write(Path.Combine(markdownDirectory, "00_solution-dependency-graph.md"), builder.ToString());

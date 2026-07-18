@@ -2,14 +2,7 @@ using CodeAtlas.Core.Export;
 
 namespace CodeAtlas.Core.Services;
 
-internal sealed record AnalysisOutputDirectories(
-    string Root,
-    string Markdown,
-    string ReviewPackages,
-    string Archives,
-    string Metadata,
-    string DiffReview,
-    string Compressed) {
+internal sealed record AnalysisOutputDirectories(string Root, string Markdown, string ReviewPackages, string Archives, string Metadata, string DiffReview, string Compressed) {
     public static AnalysisOutputDirectories Create(string outputDirectory) {
         var root = Path.GetFullPath(outputDirectory);
         var directories = new AnalysisOutputDirectories(

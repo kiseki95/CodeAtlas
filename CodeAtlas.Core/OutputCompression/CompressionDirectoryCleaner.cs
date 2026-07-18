@@ -32,10 +32,7 @@ internal static class CompressionDirectoryCleaner {
     }
 
     private static void ClearReadOnlyAttributes(string directory) {
-        foreach (var path in Directory.EnumerateFileSystemEntries(
-                     directory,
-                     "*",
-                     SearchOption.AllDirectories)) {
+        foreach (var path in Directory.EnumerateFileSystemEntries(directory, "*", SearchOption.AllDirectories)) {
             TryClearReadOnlyAttribute(path);
         }
 
@@ -46,9 +43,7 @@ internal static class CompressionDirectoryCleaner {
         try {
             var attributes = File.GetAttributes(path);
             if ((attributes & FileAttributes.ReadOnly) != 0) {
-                File.SetAttributes(
-                    path,
-                    attributes & ~FileAttributes.ReadOnly);
+                File.SetAttributes(path, attributes & ~FileAttributes.ReadOnly);
             }
         } catch (FileNotFoundException) {
             // A synchronizer may remove an entry during enumeration.

@@ -18,28 +18,17 @@ internal static class MarkdownCompressibleRegionExtractor {
         RegexOptions.Multiline |
         RegexOptions.Singleline);
 
-    public static IReadOnlyList<ExtractedMarkdownRegion> Extract(
-        string sourceFilePath,
-        string relativeSourcePath,
-        string markdown) {
+    public static IReadOnlyList<ExtractedMarkdownRegion> Extract(string sourceFilePath, string relativeSourcePath, string markdown) {
         var regions = new List<ExtractedMarkdownRegion>();
         var normalizedPath = Normalize(relativeSourcePath);
 
-        AddMatches(
-            regions,
-            CSharpFenceRegex.Matches(markdown),
-            sourceFilePath,
-            normalizedPath,
-            MarkdownRegionKind.CSharpCode,
-            "csharp-block");
+        AddMatches(regions, CSharpFenceRegex.Matches(markdown), sourceFilePath, normalizedPath, MarkdownRegionKind.CSharpCode, "csharp-block");
 
         var mapIndex = 0;
         foreach (Match match in DependencyMapRegex.Matches(markdown)) {
             var contentGroup = match.Groups["content"];
             var heading = match.Groups["heading"].Value;
-            var kind = heading.StartsWith(
-                "Namespace",
-                StringComparison.Ordinal)
+            var kind = heading.StartsWith("Namespace", StringComparison.Ordinal)
                 ? MarkdownRegionKind.NamespaceDependencyMap
                 : MarkdownRegionKind.ClassDependencyMap;
 
@@ -63,13 +52,7 @@ internal static class MarkdownCompressibleRegionExtractor {
             .ToArray();
     }
 
-    private static void AddMatches(
-        ICollection<ExtractedMarkdownRegion> regions,
-        MatchCollection matches,
-        string sourceFilePath,
-        string normalizedPath,
-        MarkdownRegionKind kind,
-        string documentIdSuffix) {
+    private static void AddMatches(ICollection<ExtractedMarkdownRegion> regions, MatchCollection matches, string sourceFilePath, string normalizedPath, MarkdownRegionKind kind, string documentIdSuffix) {
         var index = 0;
         foreach (Match match in matches) {
             var contentGroup = match.Groups["content"];

@@ -1,4 +1,4 @@
-﻿using CodeAtlas.Core.Models;
+using CodeAtlas.Core.Models;
 
 namespace CodeAtlas.Core;
 
@@ -33,20 +33,11 @@ internal sealed class AnalyzerOptions {
     public static AnalyzerOptions CreateDefault() {
         var options = new AnalyzerOptions();
 
-        options.IncludeExtensions.UnionWith(new[]
-        {
-            ".cs", ".csproj", ".sln", ".json", ".config", ".props", ".targets", ".md"
-        });
+        options.IncludeExtensions.UnionWith(new[] { ".cs", ".csproj", ".sln", ".json", ".config", ".props", ".targets", ".md" });
 
-        options.CodeExtensions.UnionWith(new[]
-        {
-            ".cs"
-        });
+        options.CodeExtensions.UnionWith(new[] { ".cs" });
 
-        options.ExcludeDirectories.UnionWith(new[]
-        {
-            "bin", "obj", ".vs", "packages", "node_modules", "TestResults"
-        });
+        options.ExcludeDirectories.UnionWith(new[] { "bin", "obj", ".vs", "packages", "node_modules", "TestResults" });
 
         options.ExcludeFilePatterns.AddRange(new[]
         {

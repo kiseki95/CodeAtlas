@@ -14,8 +14,7 @@ internal static class SnapshotChangedContentBuilder {
         builder.AppendLine();
 
         if (!options.IncludeChangedFileContent) {
-            builder.AppendLine(
-                "Changed file content is disabled by the current run options.");
+            builder.AppendLine("Changed file content is disabled by the current run options.");
             if (options.IncludeDeletedFileEntries) {
                 AppendDeletedFiles(builder, diff);
             }
@@ -48,8 +47,7 @@ internal static class SnapshotChangedContentBuilder {
             }
         }
 
-        foreach (var project in result.Projects.OrderBy(project => project.ProjectName,
-                     StringComparer.Ordinal)) {
+        foreach (var project in result.Projects.OrderBy(project => project.ProjectName, StringComparer.Ordinal)) {
             foreach (var file in project.CodeFiles.OrderByDescending(file => file.RiskScore).ThenBy(file => file.RelativeFilePath, StringComparer.Ordinal)) {
                 if (TryGetChange(changedByKey, project.ProjectName, file.RelativeFilePath, out var change)) {
                     AppendCodeFile(builder, project.ProjectName, file, change, options);
@@ -77,12 +75,7 @@ internal static class SnapshotChangedContentBuilder {
 
         builder.AppendLine();
         var chunks = file.CodeChunks.Count > 0
-            ? file.CodeChunks.Select(chunk => new CodeFileChunk {
-                Index = chunk.Index,
-                Kind = chunk.Kind,
-                Hint = chunk.Hint,
-                Content = ContentMasker.Mask(chunk.Content, options)
-            }).ToArray()
+            ? file.CodeChunks.Select(chunk => new CodeFileChunk { Index = chunk.Index, Kind = chunk.Kind, Hint = chunk.Hint, Content = ContentMasker.Mask(chunk.Content, options) }).ToArray()
             : [new CodeFileChunk {
                 Index = 1,
                 Kind = "File",

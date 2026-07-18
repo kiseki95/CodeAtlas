@@ -34,8 +34,6 @@ internal sealed class ApproximateTokenCounter : ITokenCounter {
             return 0;
         }
 
-        return Math.Max(
-            1,
-            (int)Math.Ceiling(length / 4.0));
+        return Math.Max(1, (int)Math.Ceiling(length / 4.0));
     }
 }

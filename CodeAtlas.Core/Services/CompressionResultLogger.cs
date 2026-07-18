@@ -4,13 +4,9 @@ using CodeAtlas.Core.Models;
 namespace CodeAtlas.Core.Services;
 
 internal static class CompressionResultLogger {
-    public static void Log(
-        IAnalysisLogger? logger,
-        OutputCompressionResult result,
-        string compressedOutputDirectory) {
+    public static void Log(IAnalysisLogger? logger, OutputCompressionResult result, string compressedOutputDirectory) {
         if (!string.IsNullOrWhiteSpace(result.FailureReason)) {
-            logger?.Warn(
-                "トークン圧縮に失敗したため、通常出力を使用します。");
+            logger?.Warn("トークン圧縮に失敗したため、通常出力を使用します。");
             logger?.Warn(result.FailureReason);
 
             if (result.OriginalTokenCount > 0) {
@@ -25,8 +21,7 @@ internal static class CompressionResultLogger {
         }
 
         if (!result.IsCompressed) {
-            logger?.Info(
-                "トークン圧縮条件を満たさなかったため、通常出力を使用します。");
+            logger?.Info("トークン圧縮条件を満たさなかったため、通常出力を使用します。");
             LogAnalysis(logger, result);
             return;
         }
@@ -36,9 +31,7 @@ internal static class CompressionResultLogger {
         logger?.Info($"Compressed output: {compressedOutputDirectory}");
     }
 
-    private static void LogAnalysis(
-        IAnalysisLogger? logger,
-        OutputCompressionResult result) {
+    private static void LogAnalysis(IAnalysisLogger? logger, OutputCompressionResult result) {
         logger?.Info(
             "Compression analysis: " +
             $"files={result.SourceFileCount}, " +

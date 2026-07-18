@@ -1,12 +1,11 @@
-﻿using CodeAtlas.Core.Models;
+using CodeAtlas.Core.Models;
 
 namespace CodeAtlas.Core.Snapshot;
 
 internal static class SnapshotCompatibilityValidator {
     public static void Validate(CodeAtlasSnapshot baseline, CodeAtlasSnapshot current) {
         if (baseline.SchemaVersion != current.SchemaVersion) {
-            throw new InvalidOperationException(
-                $"スナップショットのスキーマバージョンが一致しません。Previous={baseline.SchemaVersion}, Current={current.SchemaVersion}");
+            throw new InvalidOperationException($"スナップショットのスキーマバージョンが一致しません。Previous={baseline.SchemaVersion}, Current={current.SchemaVersion}");
         }
 
         if (!string.Equals(baseline.ToolName, current.ToolName, StringComparison.Ordinal)) {
@@ -34,12 +33,7 @@ internal static class SnapshotCompatibilityValidator {
 
             var removed = previousProjects.Except(currentProjects, StringComparer.OrdinalIgnoreCase).OrderBy(x => x, StringComparer.OrdinalIgnoreCase);
 
-            throw new InvalidOperationException(
-                "前回と今回で対象プロジェクトが異なるため、正確な差分を生成できません。" +
-                Environment.NewLine +
-                $"追加: {Format(added)}" +
-                Environment.NewLine +
-                $"除外: {Format(removed)}");
+            throw new InvalidOperationException("前回と今回で対象プロジェクトが異なるため、正確な差分を生成できません。" + Environment.NewLine + $"追加: {Format(added)}" + Environment.NewLine + $"除外: {Format(removed)}");
         }
     }
 

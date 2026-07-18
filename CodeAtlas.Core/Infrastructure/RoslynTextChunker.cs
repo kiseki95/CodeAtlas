@@ -1,4 +1,4 @@
-﻿using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 using CodeAtlas.Core.Models;
@@ -43,9 +43,7 @@ internal static class RoslynTextChunker {
 
             var memberNodes = GetNestedChunkNodes(node).ToList();
             if (memberNodes.Count == 0) {
-                rawParts.AddRange(
-                    BuildFallbackChunks(text, maxChars, $"{kind}:Part", hint)
-                        .Select(x => (x.Kind, x.Hint, x.Content)));
+                rawParts.AddRange(BuildFallbackChunks(text, maxChars, $"{kind}:Part", hint).Select(x => (x.Kind, x.Hint, x.Content)));
                 continue;
             }
 
@@ -132,12 +130,7 @@ internal static class RoslynTextChunker {
                 }
             } else {
                 if (buffer.Length > 0) {
-                    result.Add(new CodeFileChunk {
-                        Index = index++,
-                        Kind = currentKind,
-                        Hint = currentHint,
-                        Content = buffer.ToString()
-                    });
+                    result.Add(new CodeFileChunk { Index = index++, Kind = currentKind, Hint = currentHint, Content = buffer.ToString() });
                     buffer.Clear();
                 }
 
@@ -155,12 +148,7 @@ internal static class RoslynTextChunker {
         }
 
         if (buffer.Length > 0) {
-            result.Add(new CodeFileChunk {
-                Index = index,
-                Kind = currentKind,
-                Hint = currentHint,
-                Content = buffer.ToString()
-            });
+            result.Add(new CodeFileChunk { Index = index, Kind = currentKind, Hint = currentHint, Content = buffer.ToString() });
         }
 
         return result;
@@ -178,23 +166,13 @@ internal static class RoslynTextChunker {
                 var window = text.Substring(offset, take);
                 var cut = window.LastIndexOf('\n');
                 if (cut > take * 0.6) {
-                    result.Add(new CodeFileChunk {
-                        Index = index++,
-                        Kind = kind,
-                        Hint = hint,
-                        Content = text.Substring(offset, cut + 1)
-                    });
+                    result.Add(new CodeFileChunk { Index = index++, Kind = kind, Hint = hint, Content = text.Substring(offset, cut + 1) });
                     offset += cut + 1;
                     continue;
                 }
             }
 
-            result.Add(new CodeFileChunk {
-                Index = index++,
-                Kind = kind,
-                Hint = hint,
-                Content = text.Substring(offset, take)
-            });
+            result.Add(new CodeFileChunk { Index = index++, Kind = kind, Hint = hint, Content = text.Substring(offset, take) });
             offset += take;
         }
 

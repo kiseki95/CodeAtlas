@@ -1,4 +1,4 @@
-﻿using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 using CodeAtlas.Core.Models;
 
@@ -21,8 +21,7 @@ internal static class DiRegistrationCollector {
                 continue;
             }
 
-            var hasServiceCollectionParam = methodSymbol.Parameters.Any(p =>
-                p.Type.ToDisplayString() is "Microsoft.Extensions.DependencyInjection.IServiceCollection" or "IServiceCollection");
+            var hasServiceCollectionParam = methodSymbol.Parameters.Any(p => p.Type.ToDisplayString()is "Microsoft.Extensions.DependencyInjection.IServiceCollection" or "IServiceCollection");
 
             if (!hasServiceCollectionParam) {
                 continue;

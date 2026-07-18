@@ -3,14 +3,7 @@ using CodeAtlas.Core.Models;
 namespace CodeAtlas.Core.Services;
 
 internal static class AnalyzerRunResultFactory {
-    public static AnalyzerRunResult Create(
-        string solutionPath,
-        AnalysisOutputDirectories directories,
-        SolutionAnalysisResult analysis,
-        AnalysisOutputPreparation outputPreparation,
-        OutputCompressionResult compression,
-        IReadOnlyList<string> exportedMetadataPaths,
-        string? zipArchivePath) {
+    public static AnalyzerRunResult Create(string solutionPath, AnalysisOutputDirectories directories, SolutionAnalysisResult analysis, AnalysisOutputPreparation outputPreparation, OutputCompressionResult compression, IReadOnlyList<string> exportedMetadataPaths, string? zipArchivePath) {
         return new AnalyzerRunResult {
             SolutionPath = solutionPath,
             OutputDirectory = directories.Root,

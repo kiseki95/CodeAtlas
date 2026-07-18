@@ -32,8 +32,7 @@ internal static class MsBuildRegistration {
             return;
         }
 
-        throw new InvalidOperationException(
-            "MSBuild を検出できませんでした。Visual Studio / Build Tools / .NET SDK の状態を確認してください。");
+        throw new InvalidOperationException("MSBuild を検出できませんでした。Visual Studio / Build Tools / .NET SDK の状態を確認してください。");
     }
 
     private static string? FindDotNetSdkMsBuildPath() {
@@ -58,7 +57,6 @@ internal static class MsBuildRegistration {
 
         return Directory.GetDirectories(sdkRoot)
             .OrderByDescending(Path.GetFileName, StringComparer.OrdinalIgnoreCase)
-            .FirstOrDefault(directory =>
-                File.Exists(Path.Combine(directory, "MSBuild.dll")));
+            .FirstOrDefault(directory => File.Exists(Path.Combine(directory, "MSBuild.dll")));
     }
 }

@@ -1,0 +1,9 @@
+root = true
+
+[CodeAtlas.Core/**/*.cs]
+charset = utf-8
+end_of_line = crlf
+insert_final_newline = true
+max_line_length = 200
+csharp_style_expression_bodied_methods = true:suggestion
+csharp_style_expression_bodied_local_functions = true:suggestion

@@ -4,10 +4,7 @@ using TokenAwareDictionaryCompression.Results;
 namespace CodeAtlas.Core.OutputCompression;
 
 internal static class OutputCompressionResultFactory {
-    public static OutputCompressionResult PassThrough(
-        bool isEnabled,
-        IReadOnlyList<string> sourcePaths,
-        int? sourceFileCount = null) {
+    public static OutputCompressionResult PassThrough(bool isEnabled, IReadOnlyList<string> sourcePaths, int? sourceFileCount = null) {
         return new OutputCompressionResult {
             IsEnabled = isEnabled,
             IsCompressed = false,
@@ -16,36 +13,15 @@ internal static class OutputCompressionResultFactory {
         };
     }
 
-    public static OutputCompressionResult NotCompressed(
-        CompressionInput input,
-        IReadOnlyList<string> sourcePaths,
-        CompressionStatistics statistics) {
-        return Create(
-            input,
-            statistics,
-            isCompressed: false,
-            sourcePaths,
-            generatedArtifactPaths: Array.Empty<string>(),
-            dictionaryEntryCount: 0);
+    public static OutputCompressionResult NotCompressed(CompressionInput input, IReadOnlyList<string> sourcePaths, CompressionStatistics statistics) {
+        return Create(input, statistics, isCompressed: false, sourcePaths, generatedArtifactPaths: Array.Empty<string>(), dictionaryEntryCount: 0);
     }
 
-    public static OutputCompressionResult Compressed(
-        CompressionInput input,
-        IReadOnlyList<string> artifactPaths,
-        CompressionStatistics statistics,
-        int dictionaryEntryCount) {
-        return Create(
-            input,
-            statistics,
-            isCompressed: true,
-            artifactPaths,
-            artifactPaths,
-            dictionaryEntryCount);
+    public static OutputCompressionResult Compressed(CompressionInput input, IReadOnlyList<string> artifactPaths, CompressionStatistics statistics, int dictionaryEntryCount) {
+        return Create(input, statistics, isCompressed: true, artifactPaths, artifactPaths, dictionaryEntryCount);
     }
 
-    public static OutputCompressionResult Failure(
-        IReadOnlyList<string> sourcePaths,
-        Exception exception) {
+    public static OutputCompressionResult Failure(IReadOnlyList<string> sourcePaths, Exception exception) {
         return new OutputCompressionResult {
             IsEnabled = true,
             IsCompressed = false,
@@ -55,13 +31,7 @@ internal static class OutputCompressionResultFactory {
         };
     }
 
-    private static OutputCompressionResult Create(
-        CompressionInput input,
-        CompressionStatistics statistics,
-        bool isCompressed,
-        IReadOnlyList<string> archiveFilePaths,
-        IReadOnlyList<string> generatedArtifactPaths,
-        int dictionaryEntryCount) {
+    private static OutputCompressionResult Create(CompressionInput input, CompressionStatistics statistics, bool isCompressed, IReadOnlyList<string> archiveFilePaths, IReadOnlyList<string> generatedArtifactPaths, int dictionaryEntryCount) {
         return new OutputCompressionResult {
             IsEnabled = true,
             IsCompressed = isCompressed,

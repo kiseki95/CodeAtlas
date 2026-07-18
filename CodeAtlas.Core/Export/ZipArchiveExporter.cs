@@ -1,14 +1,10 @@
-﻿using CodeAtlas.Core.Models;
+using CodeAtlas.Core.Models;
 using System.IO.Compression;
 
 namespace CodeAtlas.Core.Export;
 
 internal static class ZipArchiveExporter {
-    public static string? Export(
-        string solutionPath,
-        string outputRootDirectory,
-        ZipOutputMode mode,
-        IReadOnlyCollection<string> filesToArchive) {
+    public static string? Export(string solutionPath, string outputRootDirectory, ZipOutputMode mode, IReadOnlyCollection<string> filesToArchive) {
         if (mode == ZipOutputMode.None) {
             return null;
         }
@@ -23,10 +19,7 @@ internal static class ZipArchiveExporter {
         };
     }
 
-    private static string CreateSingleArchive(
-        string solutionPath,
-        string outputRootDirectory,
-        IReadOnlyCollection<string> filesToArchive) {
+    private static string CreateSingleArchive(string solutionPath, string outputRootDirectory, IReadOnlyCollection<string> filesToArchive) {
         var archivesDirectory = OutputLayout.GetArchivesDirectory(outputRootDirectory);
         Directory.CreateDirectory(archivesDirectory);
 
@@ -61,10 +54,7 @@ internal static class ZipArchiveExporter {
                         ? Path.GetRelativePath(outputRootDirectory, filePath)
                         : Path.GetFileName(filePath);
 
-                    archive.CreateEntryFromFile(
-                        filePath,
-                        entryName.Replace('\\', '/'),
-                        CompressionLevel.Fastest);
+                    archive.CreateEntryFromFile(filePath, entryName.Replace('\\', '/'), CompressionLevel.Fastest);
                 }
             }
 

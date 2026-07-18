@@ -1,4 +1,4 @@
-﻿using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 using CodeAtlas.Core.Models;
 
@@ -36,16 +36,12 @@ internal static class TypeRelationshipCollector {
                 continue;
             }
 
-            fileResult.InterfaceImplementations.Add(new InterfaceImplementationInfo(
-                iface.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat).Replace("global::", ""),
-                symbol.Name));
+            fileResult.InterfaceImplementations.Add(new InterfaceImplementationInfo(iface.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat).Replace("global::", ""), symbol.Name));
         }
 
         var baseType = symbol.BaseType;
         if (baseType is not null && baseType.SpecialType != SpecialType.System_Object) {
-            fileResult.Inheritances.Add(new InheritanceInfo(
-                baseType.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat).Replace("global::", ""),
-                symbol.Name));
+            fileResult.Inheritances.Add(new InheritanceInfo(baseType.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat).Replace("global::", ""), symbol.Name));
         }
     }
 
