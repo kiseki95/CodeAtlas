@@ -1,8 +1,11 @@
 using CodeAtlas.Web.Components;
 using CodeAtlas.Core.Services;
 using CodeAtlas.Web.Services;
+using System.Reflection;
 
-var builder = WebApplication.CreateBuilder(args);
+var assemblyDirectory = Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location);
+var contentRootPath = string.IsNullOrWhiteSpace(assemblyDirectory) ? Directory.GetCurrentDirectory() : assemblyDirectory;
+var builder = WebApplication.CreateBuilder(new WebApplicationOptions { Args = args, ContentRootPath = contentRootPath });
 
 // Add services to the container.
 builder.Services.AddRazorComponents()

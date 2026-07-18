@@ -12,6 +12,16 @@ dotnet run --project CodeAtlas.Web
 
 起動後、ブラウザーで `http://localhost:5274` を開きます。サーバーはローカルクライアントからの接続だけを受け付けます。
 
+## 単一EXEの発行
+
+Windows x64向けの自己完結型EXEを発行します。.NETランタイムがインストールされていない環境でも実行できます。
+
+```powershell
+dotnet publish CodeAtlas.Web/CodeAtlas.Web.csproj -p:PublishProfile=SingleExe-win-x64
+```
+
+成果物は `CodeAtlas.Web/bin/Release/net8.0/win-x64/publish/CodeAtlas.Web.exe` です。静的ファイルと設定ファイルもEXEへ格納され、起動時に.NETの一時領域へ展開されます。
+
 ## 構成
 
 - `Components/Pages/Home.razor`: 解析画面と実行状態
