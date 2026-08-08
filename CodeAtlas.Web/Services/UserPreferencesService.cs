@@ -25,9 +25,15 @@ public sealed class UserPreferencesService {
     }
 
     public async Task SaveAsync(UserPreferences preferences) {
-        Directory.CreateDirectory(Path.GetDirectoryName(_settingsPath)!);
-        await using var stream = File.Create(_settingsPath);
-        await JsonSerializer.SerializeAsync(stream, preferences, new JsonSerializerOptions { WriteIndented = true });
+        try {
+            Directory.CreateDirectory(Path.GetDirectoryName(_settingsPath)!);
+            await using var stream = File.Create(_settingsPath);
+            await JsonSerializer.SerializeAsync(stream, preferences, new JsonSerializerOptions { WriteIndented = true });
+        } catch (IOException) {
+            // Preferences must not block UI operations or analysis.
+        } catch (UnauthorizedAccessException) {
+            // Windows service accounts may not have a writable profile.
+        }
     }
 }
 

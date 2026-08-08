@@ -11,6 +11,7 @@
 
 <PageTitle>CodeAtlas — Local code analysis</PageTitle>
 
+<div class="atlas-page">
 <header class="hero">
     <div class="brand-mark">CA</div>
     <div>
@@ -18,13 +19,22 @@
         <h1>CodeAtlas</h1>
         <p class="hero-copy">.NET ソリューションを読み解き、AI レビュー用の構造化パッケージを生成します。</p>
     </div>
-    <div class="local-badge"><span></span> このPC内で実行</div>
+    <div class="hero-actions">
+        <div class="local-badge"><span></span> このPC内で実行</div>
+        <div class="theme-control" role="group" aria-label="表示テーマ">
+            <span>テーマ</span>
+            <div class="theme-options">
+                <button type="button" data-theme="light" onclick="CodeAtlasTheme.apply('light')" disabled="@_isRunning">ライト</button>
+                <button type="button" data-theme="dark" onclick="CodeAtlasTheme.apply('dark')" disabled="@_isRunning">ダーク</button>
+            </div>
+        </div>
+    </div>
 </header>
 
 <EditForm Model="_model" OnSubmit="RunAsync" FormName="analysis-form">
-    <div class="workspace">
-        <section class="main-column">
-            <div class="panel">
+    <div class="workspace dashboard-workspace">
+        <section class="dashboard-grid">
+            <div class="panel flow-card target-card">
                 <div class="panel-heading">
                     <div><span class="step">01</span><h2>解析対象</h2></div>
                     <p>ソリューションと生成物の保存先を指定します。</p>
@@ -45,7 +55,7 @@
                 </div>
             </div>
 
-            <div class="panel">
+            <div class="panel flow-card projects-card">
                 <div class="panel-heading">
                     <div><span class="step">02</span><h2>プロジェクト</h2></div>
                     <p>解析結果へ含めるプロジェクトの範囲を選びます。</p>
@@ -90,40 +100,48 @@
                 </label>
             </div>
 
-            <div class="panel">
+            <div class="panel flow-card requirements-card">
                 <div class="panel-heading">
                     <div><span class="step">03</span><h2>追加レビュー要件</h2></div>
-                    <p>AI に重点的に確認させたい観点を自由に入力できます。</p>
+                    <p>AI に重点的に確認させたい観点があれば入力してください。</p>
                 </div>
-                <InputTextArea @bind-Value="_model.AdditionalReviewRequirements" disabled="@_isRunning" rows="5" placeholder="例: レイヤー間の依存違反、例外処理、セキュリティ上の懸念を重点的に確認してください。" />
+                <InputTextArea id="reviewRequirements" @bind-Value="_model.AdditionalReviewRequirements" disabled="@_isRunning" rows="4" placeholder="例: レイヤー間の依存違反、例外処理、セキュリティ上の懸念を重点的に確認してください。" />
             </div>
-        </section>
 
-        <aside class="side-column">
-            <div class="panel settings-panel">
-                <div class="panel-heading compact"><div><span class="step">04</span><h2>生成設定</h2></div></div>
+            <div class="panel flow-card settings-panel settings-card">
+                <div class="panel-heading">
+                    <div><span class="step">04</span><h2>生成設定</h2></div>
+                    <p>出力形式と安全に関するオプションを選びます。</p>
+                </div>
 
-                <label class="check-card">
-                    <InputCheckbox @bind-Value="_model.UseGitIgnore" disabled="@_isRunning" />
-                    <span><strong>.gitignore を適用</strong><small>除外対象を解析しません</small></span>
-                </label>
-                <label class="check-card">
-                    <InputCheckbox @bind-Value="_model.MaskSecrets" disabled="@_isRunning" />
-                    <span><strong>機密情報をマスク</strong><small>既知の秘密情報パターンを隠します</small></span>
-                </label>
-                <label class="check-card">
-                    <InputCheckbox @bind-Value="_model.EnableTokenCompression" disabled="@_isRunning" />
-                    <span><strong>Markdownをトークン圧縮</strong><small>有効時は圧縮版だけを出力します</small></span>
-                </label>
+                <div class="settings-grid">
+                    <label class="check-card">
+                        <InputCheckbox @bind-Value="_model.UseGitIgnore" disabled="@_isRunning" />
+                        <span><strong>.gitignore を適用</strong><small>除外対象を解析しません</small></span>
+                    </label>
+                    <label class="check-card">
+                        <InputCheckbox @bind-Value="_model.MaskSecrets" disabled="@_isRunning" />
+                        <span><strong>機密情報をマスク</strong><small>既知の秘密情報パターンを隠します</small></span>
+                    </label>
+                    <label class="check-card">
+                        <InputCheckbox @bind-Value="_model.EnableTokenCompression" disabled="@_isRunning" />
+                        <span><strong>Markdownをトークン圧縮</strong><small>有効時は圧縮版だけを出力します</small></span>
+                    </label>
+                </div>
 
-                <label for="chunk">最大チャンク文字数</label>
-                <InputNumber id="chunk" @bind-Value="_model.MaxCharsPerChunk" disabled="@_isRunning" min="1" max="1000000" />
-
-                <label for="zip">ZIP 出力</label>
-                <InputSelect id="zip" @bind-Value="_model.ZipOutputMode" disabled="@_isRunning">
-                    <option value="@ZipOutputMode.None">ZIP を作成しない</option>
-                    <option value="@ZipOutputMode.SingleArchive">出力全体を1つの ZIP にする</option>
-                </InputSelect>
+                <div class="field-grid">
+                    <div>
+                        <label for="chunk">最大チャンク文字数</label>
+                        <InputNumber id="chunk" @bind-Value="_model.MaxCharsPerChunk" disabled="@_isRunning" min="1" max="1000000" />
+                    </div>
+                    <div>
+                        <label for="zip">ZIP 出力</label>
+                        <InputSelect id="zip" @bind-Value="_model.ZipOutputMode" disabled="@_isRunning">
+                            <option value="@ZipOutputMode.None">ZIP を作成しない</option>
+                            <option value="@ZipOutputMode.SingleArchive">出力全体を1つの ZIP にする</option>
+                        </InputSelect>
+                    </div>
+                </div>
 
                 <div class="diff-note">
                     <span>↻</span>
@@ -131,20 +149,26 @@
                 </div>
             </div>
 
-            <div class="run-panel">
-                @if (_isRunning)
-                {
-                    <div class="progress-meta"><strong>@_status</strong><span>@_progress%</span></div>
-                    <div class="progress-track"><span style="width: @_progress%"></span></div>
-                    <button type="button" class="button cancel full" @onclick="Cancel">解析をキャンセル</button>
-                }
-                else
-                {
-                    <button type="submit" class="button primary full">解析を実行 <span>→</span></button>
-                    <p>解析処理と生成データはこの PC 内で完結します。</p>
-                }
+            <div class="panel flow-card execution-card">
+                <div class="panel-heading compact">
+                    <div><span class="step">05</span><h2>解析を実行</h2></div>
+                    <p>設定を確認し、CodeAtlasの解析を開始します。</p>
+                </div>
+                <div class="run-panel">
+                    @if (_isRunning)
+                    {
+                        <div class="progress-meta"><strong>@_status</strong><span>@_progress%</span></div>
+                        <div class="progress-track"><span style="width: @_progress%"></span></div>
+                        <button type="button" class="button cancel full" @onclick="Cancel">解析をキャンセル</button>
+                    }
+                    else
+                    {
+                        <button type="submit" class="button primary full">解析を実行 <span>→</span></button>
+                        <p>解析処理と生成データはこの PC 内で完結します。</p>
+                    }
+                </div>
             </div>
-        </aside>
+        </section>
     </div>
 </EditForm>
 
@@ -197,6 +221,8 @@
         </section>
     </div>
 }
+
+</div>
 
 @code {
     private readonly AnalysisFormModel _model = new();
