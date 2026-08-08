@@ -39,6 +39,7 @@ public sealed class UserPreferencesService {
 
 public sealed class UserPreferences {
     public string SolutionPath { get; set; } = "";
+    public List<string> RecentSolutionPaths { get; set; } = [];
     public string OutputDirectory { get; set; } = "";
     public bool UseGitIgnore { get; set; } = true;
     public bool MaskSecrets { get; set; } = true;

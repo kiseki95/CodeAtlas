@@ -288,6 +288,11 @@ textarea {
     min-width: 0;
 }
 
+.recent-solution-select {
+    min-width: 0;
+    text-overflow: ellipsis;
+}
+
     .path-input input {
         min-width: 0;
     }

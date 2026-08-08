@@ -44,8 +44,17 @@
                 <div class="path-input">
                     <InputText id="solution" @bind-Value="_model.SolutionPath" disabled="@_isRunning" placeholder="C:\source\project\Project.sln" />
                     <button type="button" class="button secondary" @onclick="() => ShowBrowser(true)" disabled="@_isRunning">参照</button>
-                    <button type="button" class="button ghost" @onclick="LoadProjects" disabled="@(_isRunning || string.IsNullOrWhiteSpace(_model.SolutionPath))">再読込</button>
+                    <button type="button" class="button ghost" @onclick="LoadProjectsAsync" disabled="@(_isRunning || string.IsNullOrWhiteSpace(_model.SolutionPath))">再読込</button>
                 </div>
+
+                <label for="recent-solution">最近使用したソリューション</label>
+                <select id="recent-solution" class="recent-solution-select" value="@_model.SolutionPath" @onchange="SelectRecentSolutionAsync" disabled="@(_isRunning || _recentSolutionPaths.Count == 0)">
+                    <option value="">@(_recentSolutionPaths.Count == 0 ? "履歴はありません" : "履歴から選択してください")</option>
+                    @foreach (var solutionPath in _recentSolutionPaths)
+                    {
+                        <option value="@solutionPath" title="@solutionPath">@GetRecentSolutionLabel(solutionPath)</option>
+                    }
+                </select>
 
                 <label for="output">出力先フォルダー</label>
                 <div class="path-input output-path">
@@ -227,7 +236,9 @@
 @code {
     private readonly AnalysisFormModel _model = new();
     private readonly List<ProjectSelectionItem> _projects = [];
+    private readonly List<string> _recentSolutionPaths = [];
     private readonly List<string> _logs = [];
+    private const int MaxRecentSolutions = 10;
     private CancellationTokenSource? _cancellation;
     private AnalyzerRunResult? _result;
     private LocalPathListing? _listing;
@@ -245,6 +256,7 @@
     {
         var saved = await Preferences.LoadAsync();
         _model.SolutionPath = saved.SolutionPath;
+        RestoreRecentSolutions(saved);
         _model.OutputDirectory = saved.OutputDirectory;
         _model.UseGitIgnore = saved.UseGitIgnore;
         _model.MaskSecrets = saved.MaskSecrets;
@@ -266,23 +278,26 @@
 
         if (File.Exists(_model.SolutionPath))
         {
-            LoadProjects();
+            await LoadProjectsAsync();
         }
     }
 
-    private void LoadProjects()
+    private async Task LoadProjectsAsync()
     {
         _error = null;
         try
         {
+            _model.SolutionPath = Path.GetFullPath(_model.SolutionPath);
             _projects.Clear();
             _projects.AddRange(ProjectCatalog.Load(_model.SolutionPath));
+            RememberSolution(_model.SolutionPath);
             if (string.IsNullOrWhiteSpace(_model.OutputDirectory))
             {
                 _model.OutputDirectory = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(_model.SolutionPath))!, "_llm_dump");
             }
+            await SavePreferencesAsync();
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException or ArgumentException)
         {
             _error = ex.Message;
         }
@@ -301,6 +316,7 @@
         try
         {
             ValidateForm();
+            RememberSolution(_model.SolutionPath);
             await SavePreferencesAsync();
 
             var snapshotPath = Path.Combine(Path.GetFullPath(_model.OutputDirectory), "metadata", "CodeAtlas.snapshot.latest.json");
@@ -373,6 +389,7 @@
     private Task SavePreferencesAsync() => Preferences.SaveAsync(new UserPreferences
     {
         SolutionPath = _model.SolutionPath,
+        RecentSolutionPaths = _recentSolutionPaths.ToList(),
         OutputDirectory = _model.OutputDirectory,
         UseGitIgnore = _model.UseGitIgnore,
         MaskSecrets = _model.MaskSecrets,
@@ -440,7 +457,7 @@
         }
     }
 
-    private void OpenPath(LocalPathEntry entry)
+    private async Task OpenPath(LocalPathEntry entry)
     {
         if (entry.IsDirectory)
         {
@@ -448,9 +465,46 @@
             return;
         }
         _model.SolutionPath = entry.FullPath;
+        _model.OutputDirectory = GetDefaultOutputDirectory(entry.FullPath);
         _browserVisible = false;
-        LoadProjects();
+        await LoadProjectsAsync();
     }
+
+    private async Task SelectRecentSolutionAsync(ChangeEventArgs args)
+    {
+        var solutionPath = args.Value?.ToString();
+        if (string.IsNullOrWhiteSpace(solutionPath)) return;
+        if (!File.Exists(solutionPath))
+        {
+            _recentSolutionPaths.RemoveAll(path => string.Equals(path, solutionPath, StringComparison.OrdinalIgnoreCase));
+            _error = "選択したソリューションファイルが見つからないため、履歴から削除しました。";
+            await SavePreferencesAsync();
+            return;
+        }
+        _model.SolutionPath = solutionPath;
+        _model.OutputDirectory = GetDefaultOutputDirectory(solutionPath);
+        await LoadProjectsAsync();
+    }
+
+    private void RestoreRecentSolutions(UserPreferences preferences)
+    {
+        foreach (var path in (preferences.RecentSolutionPaths ?? []).AsEnumerable().Reverse())
+        {
+            if (!string.IsNullOrWhiteSpace(path) && File.Exists(path)) RememberSolution(path);
+        }
+        if (!string.IsNullOrWhiteSpace(preferences.SolutionPath) && File.Exists(preferences.SolutionPath)) RememberSolution(preferences.SolutionPath);
+    }
+
+    private void RememberSolution(string solutionPath)
+    {
+        var fullPath = Path.GetFullPath(solutionPath);
+        _recentSolutionPaths.RemoveAll(path => string.Equals(path, fullPath, StringComparison.OrdinalIgnoreCase));
+        _recentSolutionPaths.Insert(0, fullPath);
+        if (_recentSolutionPaths.Count > MaxRecentSolutions) _recentSolutionPaths.RemoveRange(MaxRecentSolutions, _recentSolutionPaths.Count - MaxRecentSolutions);
+    }
+
+    private static string GetRecentSolutionLabel(string solutionPath) => $"{Path.GetFileName(solutionPath)} — {Path.GetDirectoryName(solutionPath)}";
+    private static string GetDefaultOutputDirectory(string solutionPath) => Path.Combine(Path.GetDirectoryName(Path.GetFullPath(solutionPath))!, "_llm_dump");
 
     private void ChooseCurrentDirectory()
     {
