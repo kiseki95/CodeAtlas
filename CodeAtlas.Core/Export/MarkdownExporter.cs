@@ -7,6 +7,7 @@ internal static class MarkdownExporter {
     public static IReadOnlyList<string> Export(SolutionAnalysisResult result, string outputRootDirectory, AnalyzerOptions options) {
         var markdownDirectory = OutputLayout.GetMarkdownDirectory(outputRootDirectory);
         Directory.CreateDirectory(markdownDirectory);
+        GeneratedFileCleaner.DeleteTopLevelFiles(markdownDirectory, "*.md");
 
         var exportedPaths = new List<string> {
             ExportSolutionOverview(result, markdownDirectory),
@@ -23,6 +24,11 @@ internal static class MarkdownExporter {
         }
 
         return exportedPaths;
+    }
+
+    public static bool HasOutput(string outputRootDirectory) {
+        var markdownDirectory = OutputLayout.GetMarkdownDirectory(outputRootDirectory);
+        return Directory.Exists(markdownDirectory) && Directory.EnumerateFiles(markdownDirectory, "*.md", SearchOption.TopDirectoryOnly).Any();
     }
 
     public static void DeleteRedundantStandaloneGraphFiles(string outputRootDirectory) {

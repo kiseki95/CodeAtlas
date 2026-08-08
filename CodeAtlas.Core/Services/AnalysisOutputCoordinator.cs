@@ -28,7 +28,10 @@ internal sealed class AnalysisOutputCoordinator {
 
             snapshotDiff = CodeAtlasSnapshotComparer.Compare(baselineSnapshot, currentSnapshot);
 
-            exportedMarkdownPaths = SnapshotDiffReviewExporter.Export(analysisResult, snapshotDiff, outputDirectory, options);
+            var diffMarkdownPaths = SnapshotDiffReviewExporter.Export(analysisResult, snapshotDiff, outputDirectory, options);
+            exportedMarkdownPaths = ShouldExportFullMarkdown(request, outputDirectory)
+                ? MarkdownExporter.Export(analysisResult, outputDirectory, options).Concat(diffMarkdownPaths).Distinct(StringComparer.OrdinalIgnoreCase).ToArray()
+                : diffMarkdownPaths;
         }
 
         var stagedSnapshotPath = await CodeAtlasSnapshotStore.StageHistoryAsync(currentSnapshot, outputDirectory, cancellationToken);
@@ -44,6 +47,8 @@ internal sealed class AnalysisOutputCoordinator {
     public Task<string> CommitSnapshotAsync(AnalysisOutputPreparation preparation, string outputDirectory, CancellationToken cancellationToken = default) {
         return CodeAtlasSnapshotStore.PromoteToLatestAsync(preparation.StagedSnapshotPath, outputDirectory, cancellationToken);
     }
+
+    private static bool ShouldExportFullMarkdown(AnalyzerRunRequest request, string outputDirectory) => request.EnableTokenCompression || !MarkdownExporter.HasOutput(outputDirectory);
 
     private static Task<CodeAtlasSnapshot?> LoadBaselineAsync(AnalyzerRunRequest request, string outputDirectory, CancellationToken cancellationToken) {
         return request.SnapshotDiffMode switch {
