@@ -1,4 +1,5 @@
 using CodeAtlas.Web.Models;
+using CodeAtlas.Core;
 
 namespace CodeAtlas.Web.Services;
 
@@ -20,7 +21,8 @@ public sealed class LocalPathBrowserService {
         var directories = Directory.EnumerateDirectories(fullPath)
             .Select(directory => new LocalPathEntry(Path.GetFileName(directory), directory, true, false));
         var solutions = includeSolutions
-            ? Directory.EnumerateFiles(fullPath, "*.sln")
+            ? Directory.EnumerateFiles(fullPath)
+                .Where(SolutionFileSupport.IsSupported)
                 .Select(file => new LocalPathEntry(Path.GetFileName(file), file, false, true))
             : Enumerable.Empty<LocalPathEntry>();
 

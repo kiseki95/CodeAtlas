@@ -27,7 +27,7 @@ dotnet publish CodeAtlas.Web/CodeAtlas.Web.csproj -p:PublishProfile=SingleExe-wi
 ## 構成
 
 - `Components/Pages/Home.razor`: 解析画面と実行状態
-- `Services/SolutionProjectCatalog.cs`: `.sln` 内のプロジェクト一覧取得
+- `Services/SolutionProjectCatalog.cs`: `.sln` / `.slnx` 内のプロジェクト一覧取得
 - `Services/LocalPathBrowserService.cs`: ローカルファイル／フォルダー選択
 - `Services/UserPreferencesService.cs`: 前回設定のローカル保存
 - `CodeAtlas.Core`: 解析・エクスポート処理

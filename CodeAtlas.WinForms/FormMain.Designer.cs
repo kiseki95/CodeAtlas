@@ -287,7 +287,7 @@
             btnBrowseSolution.Size = new Size(90, 34);
             btnBrowseSolution.TabIndex = 2;
             btnBrowseSolution.Text = "参照...";
-            toolTip1.SetToolTip(btnBrowseSolution, "解析対象の .sln ファイルを選択します");
+            toolTip1.SetToolTip(btnBrowseSolution, "解析対象の .sln または .slnx ファイルを選択します");
             btnBrowseSolution.UseVisualStyleBackColor = true;
             btnBrowseSolution.Click += btnBrowseSolution_Click;
             // 
@@ -297,7 +297,7 @@
             txtSolutionPath.Location = new Point(121, 5);
             txtSolutionPath.Margin = new Padding(3, 5, 0, 3);
             txtSolutionPath.Name = "txtSolutionPath";
-            txtSolutionPath.PlaceholderText = "解析対象のソリューションファイル（.sln）";
+            txtSolutionPath.PlaceholderText = "解析対象のソリューションファイル（.sln / .slnx）";
             txtSolutionPath.Size = new Size(881, 31);
             txtSolutionPath.TabIndex = 1;
             // 

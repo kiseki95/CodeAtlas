@@ -92,7 +92,7 @@ Generates documentation including:
 
 1.  Download the latest release
 2.  Launch **CodeAtlas.exe**
-3.  Select a `.sln` file
+3.  Select a `.sln` or `.slnx` file
 4.  Choose output directory
 5.  Run analysis
 

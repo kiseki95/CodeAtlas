@@ -1,6 +1,7 @@
 @page "/"
 @implements IDisposable
 @using System.Diagnostics
+@using CodeAtlas.Core
 @using CodeAtlas.Core.Abstractions
 @using CodeAtlas.Core.Services
 @inject AnalyzerApplicationService Analyzer
@@ -42,7 +43,7 @@
 
                 <label for="solution">ソリューションファイル</label>
                 <div class="path-input">
-                    <InputText id="solution" @bind-Value="_model.SolutionPath" disabled="@_isRunning" placeholder="C:\source\project\Project.sln" />
+                    <InputText id="solution" @bind-Value="_model.SolutionPath" disabled="@_isRunning" placeholder="C:\source\project\Project.sln / Project.slnx" />
                     <button type="button" class="button secondary" @onclick="() => ShowBrowser(true)" disabled="@_isRunning">参照</button>
                     <button type="button" class="button ghost" @onclick="LoadProjectsAsync" disabled="@(_isRunning || string.IsNullOrWhiteSpace(_model.SolutionPath))">再読込</button>
                 </div>
@@ -221,7 +222,11 @@
             <div class="path-list">
                 @foreach (var entry in _listing.Entries)
                 {
-                    <button type="button" @onclick="() => OpenPath(entry)" @key="entry.FullPath"><span class="entry-icon">@(entry.IsDirectory ? "▰" : "SLN")</span><span>@entry.Name</span><small>@(entry.IsDirectory ? "フォルダー" : "Solution")</small></button>
+                    <button type="button" @onclick="() => OpenPath(entry)" @key="entry.FullPath">
+                        <span class="entry-icon">@(entry.IsDirectory ? "▰" : GetSolutionFileBadge(entry.FullPath))</span>
+                        <span>@entry.Name</span>
+                        <small>@(entry.IsDirectory ? "フォルダー" : "Solution")</small>
+                    </button>
                 }
                 @if (_listing.Entries.Count == 0)
                 {
@@ -267,8 +272,9 @@
 
         if (string.IsNullOrWhiteSpace(_model.SolutionPath))
         {
-            var repositorySolution = Path.GetFullPath(Path.Combine(HostEnvironment.ContentRootPath, "..", "CodeAtlas.sln"));
-            if (File.Exists(repositorySolution))
+            var repositoryRoot = Path.GetFullPath(Path.Combine(HostEnvironment.ContentRootPath, ".."));
+            var repositorySolution = SolutionFileSupport.Extensions.Select(extension => Path.Combine(repositoryRoot, "CodeAtlas" + extension)).FirstOrDefault(File.Exists);
+            if (repositorySolution is not null)
             {
                 _model.SolutionPath = repositorySolution;
                 _model.OutputDirectory = Path.Combine(Path.GetDirectoryName(repositorySolution)!, "_llm_dump");
@@ -449,6 +455,7 @@
 
     private static string GetRecentSolutionLabel(string solutionPath) => $"{Path.GetFileName(solutionPath)} — {Path.GetDirectoryName(solutionPath)}";
     private static string GetDefaultOutputDirectory(string solutionPath) => Path.Combine(Path.GetDirectoryName(Path.GetFullPath(solutionPath))!, "_llm_dump");
+    private static string GetSolutionFileBadge(string solutionPath) => Path.GetExtension(solutionPath).TrimStart('.').ToUpperInvariant();
 
     private void ChooseCurrentDirectory()
     {

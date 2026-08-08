@@ -14,6 +14,10 @@ internal static class AnalyzerRunRequestValidator {
             throw new FileNotFoundException("ソリューションファイルが見つかりません。", request.SolutionPath);
         }
 
+        if (!SolutionFileSupport.IsSupported(request.SolutionPath)) {
+            throw new InvalidOperationException("解析対象には .sln または .slnx ファイルを指定してください。");
+        }
+
         if (string.IsNullOrWhiteSpace(request.OutputDirectory)) {
             throw new InvalidOperationException("出力先フォルダを指定してください。");
         }

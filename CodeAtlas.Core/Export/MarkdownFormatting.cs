@@ -9,7 +9,7 @@ internal static class MarkdownFormatting {
     public static string GetFenceLanguage(string filePath) {
         return Path.GetExtension(filePath).ToLowerInvariant() switch {
             ".cs" => "csharp",
-            ".csproj" or ".props" or ".targets" or ".config" => "xml",
+            ".csproj" or ".props" or ".targets" or ".config" or ".slnx" => "xml",
             ".json" => "json",
             ".md" => "markdown",
             ".sln" => "text",

@@ -379,7 +379,7 @@ public partial class FormMain : Form {
         }
 
         using var dialog = new OpenFileDialog {
-            Filter = "Solution (*.sln)|*.sln|All Files (*.*)|*.*",
+            Filter = "Solution (*.sln;*.slnx)|*.sln;*.slnx|SLNX (*.slnx)|*.slnx|SLN (*.sln)|*.sln|All Files (*.*)|*.*",
             Title = "ソリューションファイルを選択",
             InitialDirectory = initialDirectory
         };

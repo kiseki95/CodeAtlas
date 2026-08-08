@@ -34,7 +34,8 @@ internal static class AnalyzerOptionsFactory {
 
     private static AnalyzerOptions CreateDefault() {
         var options = new AnalyzerOptions();
-        options.IncludeExtensions.UnionWith([".cs", ".csproj", ".sln", ".json", ".config", ".props", ".targets", ".md"]);
+        options.IncludeExtensions.UnionWith([".cs", ".csproj", ".json", ".config", ".props", ".targets", ".md"]);
+        options.IncludeExtensions.UnionWith(SolutionFileSupport.Extensions);
         options.CodeExtensions.Add(".cs");
         options.ExcludeDirectories.UnionWith(["bin", "obj", ".vs", "packages", "node_modules", "TestResults"]);
         options.ExcludeFilePatterns.AddRange([
