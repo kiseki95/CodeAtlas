@@ -4,6 +4,7 @@ using System.Collections.Concurrent;
 namespace CodeAtlas.Core.Infrastructure;
 
 internal sealed class FileInclusionService {
+    private const string DesignerFileSuffix = ".Designer.cs";
     private static readonly HashSet<string>
         AlwaysExcludedDirectoryNames = new([".git"], StringComparer.OrdinalIgnoreCase);
 
@@ -36,7 +37,7 @@ internal sealed class FileInclusionService {
             return false;
         }
 
-        if (PathRules.IsExcludedFilePattern(Path.GetFileName(fullPath), _options.ExcludeFilePatterns)) {
+        if (PathRules.IsExcludedFilePattern(Path.GetFileName(fullPath), _options.ExcludeFilePatterns) && !IsIncludedFormDesignerFile(fullPath)) {
             return false;
         }
 
@@ -45,6 +46,12 @@ internal sealed class FileInclusionService {
         }
 
         return true;
+    }
+
+    private bool IsIncludedFormDesignerFile(string fullPath) {
+        if (!_options.IncludeFormDesignerFiles || !fullPath.EndsWith(DesignerFileSuffix, StringComparison.OrdinalIgnoreCase)) return false;
+        var codeBehindPath = fullPath[..^DesignerFileSuffix.Length] + ".cs";
+        return File.Exists(codeBehindPath);
     }
 
     public string GetRelativePath(string fullPath)

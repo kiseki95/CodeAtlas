@@ -138,6 +138,14 @@
                     </label>
                 </div>
 
+                <div class="designer-setting">
+                    <label class="check-card">
+                        <InputCheckbox @bind-Value="_model.IncludeFormDesignerFiles" disabled="@_isRunning" />
+                        <span><strong>フォームデザイナも含める</strong><small>フォームに対応する .Designer.cs を解析対象に追加します</small></span>
+                    </label>
+                    <p class="designer-token-warning"><strong>留意事項:</strong> デザイナも含めると出力量が増え、AIへ渡す際の消費トークン数が増加します。</p>
+                </div>
+
                 <div class="field-grid">
                     <div>
                         <label for="chunk">最大チャンク文字数</label>
@@ -260,6 +268,7 @@
         _model.OutputDirectory = saved.OutputDirectory;
         _model.UseGitIgnore = saved.UseGitIgnore;
         _model.MaskSecrets = saved.MaskSecrets;
+        _model.IncludeFormDesignerFiles = saved.IncludeFormDesignerFiles;
         _model.EnableTokenCompression = saved.EnableTokenCompression;
         _model.MaxCharsPerChunk = saved.MaxCharsPerChunk > 0 ? saved.MaxCharsPerChunk : 120_000;
         _model.ZipOutputMode = Enum.IsDefined(typeof(ZipOutputMode), saved.ZipOutputMode)
@@ -332,6 +341,7 @@
                 AdditionalReviewRequirements = string.IsNullOrWhiteSpace(_model.AdditionalReviewRequirements) ? null : _model.AdditionalReviewRequirements.Trim(),
                 UseGitIgnore = _model.UseGitIgnore,
                 MaskSecrets = _model.MaskSecrets,
+                IncludeFormDesignerFiles = _model.IncludeFormDesignerFiles,
                 MaxCharsPerChunk = _model.MaxCharsPerChunk,
                 ZipOutputMode = _model.ZipOutputMode,
                 ProjectExportScope = _model.ProjectExportScope,
@@ -393,6 +403,7 @@
         OutputDirectory = _model.OutputDirectory,
         UseGitIgnore = _model.UseGitIgnore,
         MaskSecrets = _model.MaskSecrets,
+        IncludeFormDesignerFiles = _model.IncludeFormDesignerFiles,
         EnableTokenCompression = _model.EnableTokenCompression,
         MaxCharsPerChunk = _model.MaxCharsPerChunk,
         ZipOutputMode = (int)_model.ZipOutputMode
@@ -523,6 +534,7 @@
         public string AdditionalReviewRequirements { get; set; } = "";
         public bool UseGitIgnore { get; set; } = true;
         public bool MaskSecrets { get; set; } = true;
+        public bool IncludeFormDesignerFiles { get; set; }
         public bool EnableTokenCompression { get; set; } = true;
         public int MaxCharsPerChunk { get; set; } = 120_000;
         public ZipOutputMode ZipOutputMode { get; set; }

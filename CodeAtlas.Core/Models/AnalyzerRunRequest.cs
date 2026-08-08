@@ -7,6 +7,7 @@ public sealed class AnalyzerRunRequest {
 
     public bool UseGitIgnore { get; set; } = true;
     public bool MaskSecrets { get; set; } = true;
+    public bool IncludeFormDesignerFiles { get; set; }
     public int MaxCharsPerChunk { get; set; } = 120_000;
     public ZipOutputMode ZipOutputMode { get; set; } = ZipOutputMode.None;
 

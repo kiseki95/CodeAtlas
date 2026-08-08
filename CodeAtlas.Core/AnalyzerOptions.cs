@@ -6,6 +6,7 @@ internal sealed class AnalyzerOptions {
     public int MaxCharsPerChunk { get; set; } = 120_000;
     public bool UseGitIgnore { get; set; } = true;
     public bool MaskSecrets { get; set; } = true;
+    public bool IncludeFormDesignerFiles { get; set; }
 
     public string? AdditionalReviewRequirements { get; set; }
 

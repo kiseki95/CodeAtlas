@@ -511,6 +511,17 @@ input[type="checkbox"] {
         grid-column: auto;
     }
 
+.designer-setting {
+    margin-top: 10px;
+}
+
+.designer-token-warning {
+    margin: 7px 3px 0;
+    color: #9a681c;
+    font-size: 10px;
+    line-height: 1.55;
+}
+
 .field-grid {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -887,6 +898,10 @@ input[type="checkbox"] {
 
     .theme-dark .check-card small, .theme-dark .project-row small, .theme-dark .diff-note {
         color: #8998ae;
+    }
+
+    .theme-dark .designer-token-warning {
+        color: #dfb66d;
     }
 
     .theme-dark .diff-note, .theme-dark .log-heading, .theme-dark .breadcrumb, .theme-dark .path-browser footer {

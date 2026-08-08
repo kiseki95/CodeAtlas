@@ -76,6 +76,7 @@ public sealed class AnalyzerApplicationService {
         logger?.Info($"Output   : {outputDirectory}");
         logger?.Info(request.SnapshotDiffMode == SnapshotDiffMode.None ? "OutputMode: Full" : $"OutputMode: SnapshotDiff ({request.SnapshotDiffMode})");
         logger?.Info(request.EnableTokenCompression ? "TokenCompression: Enabled" : "TokenCompression: Disabled");
+        logger?.Info(request.IncludeFormDesignerFiles ? "FormDesignerFiles: Included" : "FormDesignerFiles: Excluded");
 
         if (!string.IsNullOrWhiteSpace(request.AdditionalReviewRequirements)) {
             logger?.Info("追加レビュー要件が指定されています。");
