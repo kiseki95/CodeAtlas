@@ -11,16 +11,12 @@ public sealed class AnalyzerRunRequest {
     public int MaxCharsPerChunk { get; set; } = 120_000;
     public ZipOutputMode ZipOutputMode { get; set; } = ZipOutputMode.None;
 
-    public ProjectExportScope ProjectExportScope { get; set; } =
-        ProjectExportScope.LoadedProjectsOnly;
-
-    public IReadOnlyCollection<string> SelectedProjectPaths { get; set; } =
-        Array.Empty<string>();
+    public ProjectExportScope ProjectExportScope { get; set; } = ProjectExportScope.LoadedProjectsOnly;
+    public IReadOnlyCollection<string> SelectedProjectPaths { get; set; } = [];
 
     public bool IncludeReferencedProjects { get; set; }
 
-    public SnapshotDiffMode SnapshotDiffMode { get; set; } =
-        SnapshotDiffMode.None;
+    public SnapshotDiffMode SnapshotDiffMode { get; set; } = SnapshotDiffMode.None;
 
     public string? BaselineSnapshotPath { get; set; }
 

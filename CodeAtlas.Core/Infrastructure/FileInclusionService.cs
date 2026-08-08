@@ -4,10 +4,6 @@ using System.Collections.Concurrent;
 namespace CodeAtlas.Core.Infrastructure;
 
 internal sealed class FileInclusionService {
-    private const string DesignerFileSuffix = ".Designer.cs";
-    private static readonly HashSet<string>
-        AlwaysExcludedDirectoryNames = new([".git"], StringComparer.OrdinalIgnoreCase);
-
     private readonly string _solutionDir;
     private readonly AnalyzerOptions _options;
     private readonly GitIgnoreMatcher _gitIgnoreMatcher;
@@ -37,7 +33,7 @@ internal sealed class FileInclusionService {
             return false;
         }
 
-        if (PathRules.IsExcludedFilePattern(Path.GetFileName(fullPath), _options.ExcludeFilePatterns) && !IsIncludedFormDesignerFile(fullPath)) {
+        if (PathRules.IsExcludedFilePattern(Path.GetFileName(fullPath), _options.ExcludeFilePatterns) && !FormDesignerFilePolicy.ShouldOverrideExclusion(fullPath, _options.IncludeFormDesignerFiles)) {
             return false;
         }
 
@@ -46,12 +42,6 @@ internal sealed class FileInclusionService {
         }
 
         return true;
-    }
-
-    private bool IsIncludedFormDesignerFile(string fullPath) {
-        if (!_options.IncludeFormDesignerFiles || !fullPath.EndsWith(DesignerFileSuffix, StringComparison.OrdinalIgnoreCase)) return false;
-        var codeBehindPath = fullPath[..^DesignerFileSuffix.Length] + ".cs";
-        return File.Exists(codeBehindPath);
     }
 
     public string GetRelativePath(string fullPath)
@@ -68,75 +58,5 @@ internal sealed class FileInclusionService {
         };
     }
 
-    public IEnumerable<string> EnumerateProjectLocalFiles(string projectPath) {
-        var projectDir = Path.GetDirectoryName(projectPath);
-        if (projectDir is null || !Directory.Exists(projectDir)) {
-            yield break;
-        }
-
-        var pending = new Stack<string>();
-        pending.Push(Path.GetFullPath(projectDir));
-
-        while (pending.Count > 0) {
-            var currentDir = pending.Pop();
-
-            foreach (var subDirectory in EnumerateDirectories(currentDir)) {
-                if (ShouldSkipDirectory(subDirectory)) {
-                    continue;
-                }
-
-                pending.Push(subDirectory);
-            }
-
-            foreach (var file in EnumerateFiles(currentDir)) {
-                var full = Path.GetFullPath(file);
-                if (!ShouldIncludeFile(full)) {
-                    continue;
-                }
-
-                yield return full;
-            }
-        }
-    }
-
-    private bool ShouldSkipDirectory(string fullDirectoryPath) {
-        var name = Path.GetFileName(fullDirectoryPath);
-        if (string.IsNullOrWhiteSpace(name)) {
-            return false;
-        }
-
-        if (AlwaysExcludedDirectoryNames.Contains(name)) {
-            return true;
-        }
-
-        // 既存の ExcludeDirectories ルールも尊重
-        if (PathRules.IsExcludedDirectory(fullDirectoryPath, _options.ExcludeDirectories)) {
-            return true;
-        }
-
-        // .gitignore 上でディレクトリごと無視されるなら潜らない
-        if (_gitIgnoreMatcher.IsIgnored(fullDirectoryPath)) {
-            return true;
-        }
-
-        return false;
-    }
-
-    private static IReadOnlyList<string> EnumerateDirectories(string directory) {
-        return EnumerateSafely(() => Directory.GetDirectories(directory));
-    }
-
-    private static IReadOnlyList<string> EnumerateFiles(string directory) {
-        return EnumerateSafely(() => Directory.GetFiles(directory));
-    }
-
-    private static IReadOnlyList<string> EnumerateSafely(Func<string[]> enumerate) {
-        try {
-            return enumerate();
-        } catch (IOException) {
-            return Array.Empty<string>();
-        } catch (UnauthorizedAccessException) {
-            return Array.Empty<string>();
-        }
-    }
+    public IEnumerable<string> EnumerateProjectLocalFiles(string projectPath) => ProjectLocalFileEnumerator.Enumerate(projectPath, _options, _gitIgnoreMatcher, ShouldIncludeFile);
 }

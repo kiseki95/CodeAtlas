@@ -48,9 +48,9 @@
                 </div>
 
                 <label for="recent-solution">最近使用したソリューション</label>
-                <select id="recent-solution" class="recent-solution-select" value="@_model.SolutionPath" @onchange="SelectRecentSolutionAsync" disabled="@(_isRunning || _recentSolutionPaths.Count == 0)">
-                    <option value="">@(_recentSolutionPaths.Count == 0 ? "履歴はありません" : "履歴から選択してください")</option>
-                    @foreach (var solutionPath in _recentSolutionPaths)
+                <select id="recent-solution" class="recent-solution-select" value="@_model.SolutionPath" @onchange="SelectRecentSolutionAsync" disabled="@(_isRunning || _recentSolutions.Count == 0)">
+                    <option value="">@(_recentSolutions.Count == 0 ? "履歴はありません" : "履歴から選択してください")</option>
+                    @foreach (var solutionPath in _recentSolutions.Paths)
                     {
                         <option value="@solutionPath" title="@solutionPath">@GetRecentSolutionLabel(solutionPath)</option>
                     }
@@ -244,9 +244,8 @@
 @code {
     private readonly AnalysisFormModel _model = new();
     private readonly List<ProjectSelectionItem> _projects = [];
-    private readonly List<string> _recentSolutionPaths = [];
+    private readonly RecentSolutionHistory _recentSolutions = new();
     private readonly List<string> _logs = [];
-    private const int MaxRecentSolutions = 10;
     private CancellationTokenSource? _cancellation;
     private AnalyzerRunResult? _result;
     private LocalPathListing? _listing;
@@ -263,17 +262,8 @@
     protected override async Task OnInitializedAsync()
     {
         var saved = await Preferences.LoadAsync();
-        _model.SolutionPath = saved.SolutionPath;
-        RestoreRecentSolutions(saved);
-        _model.OutputDirectory = saved.OutputDirectory;
-        _model.UseGitIgnore = saved.UseGitIgnore;
-        _model.MaskSecrets = saved.MaskSecrets;
-        _model.IncludeFormDesignerFiles = saved.IncludeFormDesignerFiles;
-        _model.EnableTokenCompression = saved.EnableTokenCompression;
-        _model.MaxCharsPerChunk = saved.MaxCharsPerChunk > 0 ? saved.MaxCharsPerChunk : 120_000;
-        _model.ZipOutputMode = Enum.IsDefined(typeof(ZipOutputMode), saved.ZipOutputMode)
-            ? (ZipOutputMode)saved.ZipOutputMode
-            : ZipOutputMode.None;
+        AnalysisFormMapper.Restore(saved, _model);
+        _recentSolutions.Restore(saved);
 
         if (string.IsNullOrWhiteSpace(_model.SolutionPath))
         {
@@ -299,7 +289,7 @@
             _model.SolutionPath = Path.GetFullPath(_model.SolutionPath);
             _projects.Clear();
             _projects.AddRange(ProjectCatalog.Load(_model.SolutionPath));
-            RememberSolution(_model.SolutionPath);
+            _recentSolutions.Remember(_model.SolutionPath);
             if (string.IsNullOrWhiteSpace(_model.OutputDirectory))
             {
                 _model.OutputDirectory = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(_model.SolutionPath))!, "_llm_dump");
@@ -324,8 +314,8 @@
 
         try
         {
-            ValidateForm();
-            RememberSolution(_model.SolutionPath);
+            AnalysisFormValidator.Validate(_model, _projects);
+            _recentSolutions.Remember(_model.SolutionPath);
             await SavePreferencesAsync();
 
             var snapshotPath = Path.Combine(Path.GetFullPath(_model.OutputDirectory), "metadata", "CodeAtlas.snapshot.latest.json");
@@ -334,27 +324,7 @@
                 ? "前回スナップショットがないため、通常出力を実行します。"
                 : "前回スナップショットとの差分出力を実行します。");
 
-            var request = new AnalyzerRunRequest
-            {
-                SolutionPath = _model.SolutionPath.Trim(),
-                OutputDirectory = _model.OutputDirectory.Trim(),
-                AdditionalReviewRequirements = string.IsNullOrWhiteSpace(_model.AdditionalReviewRequirements) ? null : _model.AdditionalReviewRequirements.Trim(),
-                UseGitIgnore = _model.UseGitIgnore,
-                MaskSecrets = _model.MaskSecrets,
-                IncludeFormDesignerFiles = _model.IncludeFormDesignerFiles,
-                MaxCharsPerChunk = _model.MaxCharsPerChunk,
-                ZipOutputMode = _model.ZipOutputMode,
-                ProjectExportScope = _model.ProjectExportScope,
-                SelectedProjectPaths = _model.ProjectExportScope == ProjectExportScope.SelectedProjects
-                    ? _projects.Where(project => project.Selected && project.Exists).Select(project => project.ProjectPath).ToArray()
-                    : Array.Empty<string>(),
-                IncludeReferencedProjects = _model.IncludeReferencedProjects,
-                EnableTokenCompression = _model.EnableTokenCompression,
-                SnapshotDiffMode = diffMode,
-                IncludeChangedFileContent = true,
-                IncludeDeletedFileEntries = true,
-                RequireBaselineSnapshot = diffMode != SnapshotDiffMode.None
-            };
+            var request = AnalysisRunRequestFactory.Create(_model, _projects, diffMode);
 
             _cancellation = new CancellationTokenSource();
             _isRunning = true;
@@ -387,27 +357,7 @@
         }
     }
 
-    private void ValidateForm()
-    {
-        if (!File.Exists(_model.SolutionPath)) throw new FileNotFoundException("ソリューションファイルが見つかりません。", _model.SolutionPath);
-        if (string.IsNullOrWhiteSpace(_model.OutputDirectory)) throw new InvalidOperationException("出力先フォルダーを指定してください。");
-        if (_model.MaxCharsPerChunk is < 1 or > 1_000_000) throw new InvalidOperationException("最大チャンク文字数は 1～1,000,000 の範囲で指定してください。");
-        if (_model.ProjectExportScope == ProjectExportScope.SelectedProjects && !_projects.Any(project => project.Selected && project.Exists))
-            throw new InvalidOperationException("対象プロジェクトを1つ以上選択してください。");
-    }
-
-    private Task SavePreferencesAsync() => Preferences.SaveAsync(new UserPreferences
-    {
-        SolutionPath = _model.SolutionPath,
-        RecentSolutionPaths = _recentSolutionPaths.ToList(),
-        OutputDirectory = _model.OutputDirectory,
-        UseGitIgnore = _model.UseGitIgnore,
-        MaskSecrets = _model.MaskSecrets,
-        IncludeFormDesignerFiles = _model.IncludeFormDesignerFiles,
-        EnableTokenCompression = _model.EnableTokenCompression,
-        MaxCharsPerChunk = _model.MaxCharsPerChunk,
-        ZipOutputMode = (int)_model.ZipOutputMode
-    });
+    private Task SavePreferencesAsync() => Preferences.SaveAsync(AnalysisFormMapper.CreatePreferences(_model, _recentSolutions.Paths));
 
     private void AddLog(string message) => _ = InvokeAsync(() =>
     {
@@ -487,7 +437,7 @@
         if (string.IsNullOrWhiteSpace(solutionPath)) return;
         if (!File.Exists(solutionPath))
         {
-            _recentSolutionPaths.RemoveAll(path => string.Equals(path, solutionPath, StringComparison.OrdinalIgnoreCase));
+            _recentSolutions.Remove(solutionPath);
             _error = "選択したソリューションファイルが見つからないため、履歴から削除しました。";
             await SavePreferencesAsync();
             return;
@@ -495,23 +445,6 @@
         _model.SolutionPath = solutionPath;
         _model.OutputDirectory = GetDefaultOutputDirectory(solutionPath);
         await LoadProjectsAsync();
-    }
-
-    private void RestoreRecentSolutions(UserPreferences preferences)
-    {
-        foreach (var path in (preferences.RecentSolutionPaths ?? []).AsEnumerable().Reverse())
-        {
-            if (!string.IsNullOrWhiteSpace(path) && File.Exists(path)) RememberSolution(path);
-        }
-        if (!string.IsNullOrWhiteSpace(preferences.SolutionPath) && File.Exists(preferences.SolutionPath)) RememberSolution(preferences.SolutionPath);
-    }
-
-    private void RememberSolution(string solutionPath)
-    {
-        var fullPath = Path.GetFullPath(solutionPath);
-        _recentSolutionPaths.RemoveAll(path => string.Equals(path, fullPath, StringComparison.OrdinalIgnoreCase));
-        _recentSolutionPaths.Insert(0, fullPath);
-        if (_recentSolutionPaths.Count > MaxRecentSolutions) _recentSolutionPaths.RemoveRange(MaxRecentSolutions, _recentSolutionPaths.Count - MaxRecentSolutions);
     }
 
     private static string GetRecentSolutionLabel(string solutionPath) => $"{Path.GetFileName(solutionPath)} — {Path.GetDirectoryName(solutionPath)}";
@@ -526,21 +459,6 @@
 
     private void CloseBrowser() => _browserVisible = false;
     public void Dispose() => _cancellation?.Cancel();
-
-    private sealed class AnalysisFormModel
-    {
-        public string SolutionPath { get; set; } = "";
-        public string OutputDirectory { get; set; } = "";
-        public string AdditionalReviewRequirements { get; set; } = "";
-        public bool UseGitIgnore { get; set; } = true;
-        public bool MaskSecrets { get; set; } = true;
-        public bool IncludeFormDesignerFiles { get; set; }
-        public bool EnableTokenCompression { get; set; } = true;
-        public int MaxCharsPerChunk { get; set; } = 120_000;
-        public ZipOutputMode ZipOutputMode { get; set; }
-        public ProjectExportScope ProjectExportScope { get; set; } = ProjectExportScope.LoadedProjectsOnly;
-        public bool IncludeReferencedProjects { get; set; }
-    }
 
     private sealed class CallbackLogger(Action<string> callback) : IAnalysisLogger
     {
