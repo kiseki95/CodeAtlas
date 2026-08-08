@@ -6,6 +6,7 @@ using System.Reflection;
 var assemblyDirectory = Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location);
 var contentRootPath = string.IsNullOrWhiteSpace(assemblyDirectory) ? Directory.GetCurrentDirectory() : assemblyDirectory;
 var builder = WebApplication.CreateBuilder(new WebApplicationOptions { Args = args, ContentRootPath = contentRootPath });
+builder.Host.UseWindowsService(options => options.ServiceName = "CodeAtlas Web");
 
 // Add services to the container.
 builder.Services.AddRazorComponents()

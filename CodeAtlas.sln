@@ -21,6 +21,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "TokenAwareDictionaryCompres
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "CodeAtlas.Web", "CodeAtlas.Web\CodeAtlas.Web.csproj", "{10CDF329-A381-4220-87C4-1C557ACCC69C}"
 EndProject
+Project("{B7DD6F7E-DEF8-4E67-B5B7-07EF123DB6F0}") = "CodeAtlas.Installer", "CodeAtlas.Installer\CodeAtlas.Installer.wixproj", "{F717FEC1-0AC3-43F5-8D9D-C9370EB91636}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -103,6 +105,18 @@ Global
 		{10CDF329-A381-4220-87C4-1C557ACCC69C}.Release|x64.Build.0 = Release|Any CPU
 		{10CDF329-A381-4220-87C4-1C557ACCC69C}.Release|x86.ActiveCfg = Release|Any CPU
 		{10CDF329-A381-4220-87C4-1C557ACCC69C}.Release|x86.Build.0 = Release|Any CPU
+		{F717FEC1-0AC3-43F5-8D9D-C9370EB91636}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{F717FEC1-0AC3-43F5-8D9D-C9370EB91636}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{F717FEC1-0AC3-43F5-8D9D-C9370EB91636}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{F717FEC1-0AC3-43F5-8D9D-C9370EB91636}.Debug|x64.Build.0 = Debug|Any CPU
+		{F717FEC1-0AC3-43F5-8D9D-C9370EB91636}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{F717FEC1-0AC3-43F5-8D9D-C9370EB91636}.Debug|x86.Build.0 = Debug|Any CPU
+		{F717FEC1-0AC3-43F5-8D9D-C9370EB91636}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{F717FEC1-0AC3-43F5-8D9D-C9370EB91636}.Release|Any CPU.Build.0 = Release|Any CPU
+		{F717FEC1-0AC3-43F5-8D9D-C9370EB91636}.Release|x64.ActiveCfg = Release|Any CPU
+		{F717FEC1-0AC3-43F5-8D9D-C9370EB91636}.Release|x64.Build.0 = Release|Any CPU
+		{F717FEC1-0AC3-43F5-8D9D-C9370EB91636}.Release|x86.ActiveCfg = Release|Any CPU
+		{F717FEC1-0AC3-43F5-8D9D-C9370EB91636}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE

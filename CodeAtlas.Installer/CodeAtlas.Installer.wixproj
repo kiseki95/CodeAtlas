@@ -1,0 +1,23 @@
+<Project Sdk="WixToolset.Sdk/4.0.6">
+
+  <PropertyGroup>
+    <OutputType>Package</OutputType>
+    <OutputName>CodeAtlas</OutputName>
+    <InstallerPlatform>x64</InstallerPlatform>
+    <Cultures>ja-JP</Cultures>
+    <DebugType>none</DebugType>
+    <PublishDirectory>$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)..\CodeAtlas.Web\bin\$(Configuration)\net8.0\win-x64\publish\'))</PublishDirectory>
+    <DefineConstants>PublishDirectory=$(PublishDirectory);$(DefineConstants)</DefineConstants>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="WixToolset.Util.wixext" Version="4.0.6" />
+    <ProjectReference Include="..\CodeAtlas.Web\CodeAtlas.Web.csproj" ReferenceOutputAssembly="false" />
+  </ItemGroup>
+
+  <Target Name="PublishWebApplication" BeforeTargets="BeforeBuild">
+    <MSBuild Projects="..\CodeAtlas.Web\CodeAtlas.Web.csproj" Targets="Publish" Properties="Configuration=$(Configuration);PublishProfile=SingleExe-win-x64" BuildInParallel="false" />
+    <Error Condition="!Exists('$(PublishDirectory)CodeAtlas.Web.exe')" Text="Web application publish did not produce $(PublishDirectory)CodeAtlas.Web.exe." />
+  </Target>
+
+</Project>
