@@ -16,7 +16,7 @@ internal sealed class AnalysisOutputCoordinator {
         SnapshotDiffResult? snapshotDiff = null;
 
         if (request.SnapshotDiffMode == SnapshotDiffMode.None) {
-            exportedMarkdownPaths = MarkdownExporter.Export(analysisResult, outputDirectory, options);
+            exportedMarkdownPaths = MarkdownExporter.Export(analysisResult, outputDirectory, options, ReviewExportContext.Create(null, false));
         } else {
             if (baselineSnapshot is null) {
                 if (request.RequireBaselineSnapshot) {
@@ -29,9 +29,13 @@ internal sealed class AnalysisOutputCoordinator {
             snapshotDiff = CodeAtlasSnapshotComparer.Compare(baselineSnapshot, currentSnapshot);
 
             var diffMarkdownPaths = SnapshotDiffReviewExporter.Export(analysisResult, snapshotDiff, outputDirectory, options);
-            exportedMarkdownPaths = ShouldExportFullMarkdown(request, outputDirectory)
-                ? MarkdownExporter.Export(analysisResult, outputDirectory, options).Concat(diffMarkdownPaths).Distinct(StringComparer.OrdinalIgnoreCase).ToArray()
-                : diffMarkdownPaths;
+            var reviewContext = ReviewExportContext.Create(snapshotDiff, request.IncludeChangedFileContent);
+            if (ShouldExportFullMarkdown(request, options, outputDirectory)) {
+                var fullMarkdownPaths = MarkdownExporter.Export(analysisResult, outputDirectory, options, reviewContext);
+                exportedMarkdownPaths = fullMarkdownPaths.Concat(diffMarkdownPaths).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+            } else {
+                exportedMarkdownPaths = diffMarkdownPaths;
+            }
         }
 
         var stagedSnapshotPath = await CodeAtlasSnapshotStore.StageHistoryAsync(currentSnapshot, outputDirectory, cancellationToken);
@@ -48,7 +52,9 @@ internal sealed class AnalysisOutputCoordinator {
         return CodeAtlasSnapshotStore.PromoteToLatestAsync(preparation.StagedSnapshotPath, outputDirectory, cancellationToken);
     }
 
-    private static bool ShouldExportFullMarkdown(AnalyzerRunRequest request, string outputDirectory) => request.EnableTokenCompression || !MarkdownExporter.HasOutput(outputDirectory);
+    private static bool ShouldExportFullMarkdown(AnalyzerRunRequest request, AnalyzerOptions options, string outputDirectory) => request.EnableTokenCompression
+        || !MarkdownExporter.HasOutput(outputDirectory)
+        || !MarkdownExporter.IsOutputConfigurationCurrent(outputDirectory, options);
 
     private static Task<CodeAtlasSnapshot?> LoadBaselineAsync(AnalyzerRunRequest request, string outputDirectory, CancellationToken cancellationToken) {
         return request.SnapshotDiffMode switch {

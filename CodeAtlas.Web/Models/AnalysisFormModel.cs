@@ -10,6 +10,7 @@ internal sealed class AnalysisFormModel {
     public bool MaskSecrets { get; set; } = true;
     public bool IncludeFormDesignerFiles { get; set; }
     public bool EnableTokenCompression { get; set; } = true;
+    public MarkdownDetailMode OutputDetailMode { get; set; } = MarkdownDetailMode.ReviewOptimized;
     public int MaxCharsPerChunk { get; set; } = 120_000;
     public ZipOutputMode ZipOutputMode { get; set; }
     public ProjectExportScope ProjectExportScope { get; set; } = ProjectExportScope.LoadedProjectsOnly;

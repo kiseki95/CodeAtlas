@@ -528,6 +528,18 @@ input[type="checkbox"] {
     gap: 14px;
 }
 
+.field-wide {
+    grid-column: 1 / -1;
+}
+
+.field-help {
+    display: block;
+    margin-top: 6px;
+    color: #7f899a;
+    font-size: 10px;
+    line-height: 1.5;
+}
+
 .execution-card {
     display: block;
 }

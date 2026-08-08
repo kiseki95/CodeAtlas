@@ -148,6 +148,14 @@
                 </div>
 
                 <div class="field-grid">
+                    <div class="field-wide">
+                        <label for="detailMode">出力詳細度</label>
+                        <InputSelect id="detailMode" @bind-Value="_model.OutputDetailMode" disabled="@_isRunning">
+                            <option value="@MarkdownDetailMode.Full">全文</option>
+                            <option value="@MarkdownDetailMode.ReviewOptimized">レビュー最適化（推奨）</option>
+                        </InputSelect>
+                        <small class="field-help">変更・高リスク・DI構成は全文、それ以外のC#はシグネチャ中心で出力します。</small>
+                    </div>
                     <div>
                         <label for="chunk">最大チャンク文字数</label>
                         <InputNumber id="chunk" @bind-Value="_model.MaxCharsPerChunk" disabled="@_isRunning" min="1" max="1000000" />

@@ -81,6 +81,7 @@ public sealed class AnalyzerApplicationService {
         logger?.Info($"Output   : {outputDirectory}");
         logger?.Info(request.SnapshotDiffMode == SnapshotDiffMode.None ? "OutputMode: Full" : $"OutputMode: SnapshotDiff ({request.SnapshotDiffMode})");
         logger?.Info(request.EnableTokenCompression ? "TokenCompression: Enabled" : "TokenCompression: Disabled");
+        logger?.Info($"OutputDetail: {request.OutputDetailMode}");
         logger?.Info(request.IncludeFormDesignerFiles ? "FormDesignerFiles: Included" : "FormDesignerFiles: Excluded");
         logger?.Info(request.EnableAnalysisCache ? "AnalysisCache: Enabled" : "AnalysisCache: Disabled");
 

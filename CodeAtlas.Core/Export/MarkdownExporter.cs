@@ -1,24 +1,29 @@
 using System.Text;
 using CodeAtlas.Core.Models;
+using CodeAtlas.Core.Snapshot;
 
 namespace CodeAtlas.Core.Export;
 
 internal static class MarkdownExporter {
-    public static IReadOnlyList<string> Export(SolutionAnalysisResult result, string outputRootDirectory, AnalyzerOptions options) {
+    private const string ReviewOptimizationHeading = "## レビュー最適化";
+    private const int OutputFormatVersion = 1;
+
+    public static IReadOnlyList<string> Export(SolutionAnalysisResult result, string outputRootDirectory, AnalyzerOptions options, ReviewExportContext reviewContext) {
         var markdownDirectory = OutputLayout.GetMarkdownDirectory(outputRootDirectory);
         Directory.CreateDirectory(markdownDirectory);
         GeneratedFileCleaner.DeleteTopLevelFiles(markdownDirectory, "*.md");
 
-        var exportedPaths = new List<string> {
-            ExportSolutionOverview(result, markdownDirectory),
-            ExportSolutionGraph(result, markdownDirectory)
-        };
+        var exportedPaths = new List<string> { ExportSolutionOverview(result, markdownDirectory, options) };
+
+        if (!options.IsReviewOptimized) {
+            exportedPaths.Add(ExportSolutionGraph(result, markdownDirectory));
+        }
 
         var index = 1;
         foreach (var project in result.Projects.OrderBy(project => project.ProjectName)) {
             var fileName = $"{index:D2}_{SanitizeFileName(project.ProjectName)}.md";
             var path = Path.Combine(markdownDirectory, fileName);
-            GeneratedTextFileWriter.Write(path, ProjectMarkdownBuilder.Build(project, options));
+            GeneratedTextFileWriter.Write(path, ProjectMarkdownBuilder.Build(project, options, reviewContext));
             exportedPaths.Add(path);
             index++;
         }
@@ -31,14 +36,32 @@ internal static class MarkdownExporter {
         return Directory.Exists(markdownDirectory) && Directory.EnumerateFiles(markdownDirectory, "*.md", SearchOption.TopDirectoryOnly).Any();
     }
 
+    public static bool IsOutputConfigurationCurrent(string outputRootDirectory, AnalyzerOptions options) {
+        var overviewPath = Path.Combine(OutputLayout.GetMarkdownDirectory(outputRootDirectory), "00_solution-overview.md");
+        if (!File.Exists(overviewPath)) {
+            return false;
+        }
+
+        try {
+            var expectedMarker = BuildOutputProfileMarker(options);
+            return File.ReadLines(overviewPath).Any(line => string.Equals(line.Trim(), expectedMarker, StringComparison.Ordinal));
+        } catch (IOException) {
+            return false;
+        } catch (UnauthorizedAccessException) {
+            return false;
+        }
+    }
+
     public static void DeleteRedundantStandaloneGraphFiles(string outputRootDirectory) {
         GeneratedFileCleaner.DeleteTopLevelFiles(OutputLayout.GetMarkdownDirectory(outputRootDirectory), "*.namespace.graph.md", "*.class.graph.md");
     }
 
-    private static string ExportSolutionOverview(SolutionAnalysisResult result, string markdownDirectory) {
+    private static string ExportSolutionOverview(SolutionAnalysisResult result, string markdownDirectory, AnalyzerOptions options) {
         var builder = new StringBuilder();
 
         builder.AppendLine("# ソリューション概要");
+        builder.AppendLine();
+        builder.AppendLine(BuildOutputProfileMarker(options));
         builder.AppendLine();
         builder.AppendLine($"- ソリューション名: {result.SolutionName}");
         builder.AppendLine($"- プロジェクト数: {result.Projects.Count}");
@@ -73,7 +96,27 @@ internal static class MarkdownExporter {
             }
         }
 
+        if (options.IsReviewOptimized) {
+            AppendReviewOptimizationGuide(builder, options);
+        }
+
         return GeneratedTextFileWriter.Write(Path.Combine(markdownDirectory, "00_solution-overview.md"), builder.ToString());
+    }
+
+    private static void AppendReviewOptimizationGuide(StringBuilder builder, AnalyzerOptions options) {
+        builder.AppendLine();
+        builder.AppendLine(ReviewOptimizationHeading);
+        builder.AppendLine();
+        builder.AppendLine($"- RiskScore {options.ReviewFullSourceRiskThreshold} 以上、DI構成、変更ファイルは全文を維持します。");
+        builder.AppendLine("- 低リスクのC#ファイルは型とメンバーのシグネチャだけを出力します。");
+        builder.AppendLine("- 差分レビューに変更本文がある場合、プロジェクトMarkdownでは参照だけを出力します。");
+
+        if (!string.IsNullOrWhiteSpace(options.AdditionalReviewRequirements)) {
+            builder.AppendLine();
+            builder.AppendLine("## AIレビュー追加要件");
+            builder.AppendLine();
+            builder.AppendLine(options.AdditionalReviewRequirements.Trim());
+        }
     }
 
     private static string ExportSolutionGraph(SolutionAnalysisResult result, string markdownDirectory) {
@@ -84,6 +127,13 @@ internal static class MarkdownExporter {
         builder.AppendLine();
 
         return GeneratedTextFileWriter.Write(Path.Combine(markdownDirectory, "00_solution-dependency-graph.md"), builder.ToString());
+    }
+
+    private static string BuildOutputProfileMarker(AnalyzerOptions options) {
+        var selectedProjects = string.Join("|", options.SelectedProjectPaths.Order(StringComparer.OrdinalIgnoreCase));
+        var profile = string.Join("\n", OutputFormatVersion, options.OutputDetailMode, options.ReviewFullSourceRiskThreshold, options.MaxCharsPerChunk, options.MaskSecrets, options.UseGitIgnore,
+            options.IncludeFormDesignerFiles, options.ProjectExportScope, options.IncludeReferencedProjects, selectedProjects, options.AdditionalReviewRequirements?.Trim() ?? "");
+        return $"<!-- CodeAtlas-Output-Profile: {SnapshotHashService.ComputeSha256(profile)} -->";
     }
 
     private static string SanitizeFileName(string name) {

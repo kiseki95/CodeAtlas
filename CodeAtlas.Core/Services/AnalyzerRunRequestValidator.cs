@@ -31,6 +31,14 @@ internal static class AnalyzerRunRequestValidator {
             throw new InvalidOperationException("最大チャンク文字数は 1 以上で指定してください。");
         }
 
+        if (!Enum.IsDefined(request.OutputDetailMode)) {
+            throw new InvalidOperationException("Markdown出力詳細度が不正です。");
+        }
+
+        if (request.ReviewFullSourceRiskThreshold < 0) {
+            throw new InvalidOperationException("レビュー最適化の全文出力リスク閾値は 0 以上で指定してください。");
+        }
+
         ValidateSnapshotOptions(request);
         ValidateCompressionOptions(request);
     }

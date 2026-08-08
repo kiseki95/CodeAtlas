@@ -10,6 +10,8 @@ internal static class AnalyzerOptionsFactory {
         options.MaskSecrets = request.MaskSecrets;
         options.IncludeFormDesignerFiles = request.IncludeFormDesignerFiles;
         options.EnableAnalysisCache = request.EnableAnalysisCache;
+        options.OutputDetailMode = request.OutputDetailMode;
+        options.ReviewFullSourceRiskThreshold = request.ReviewFullSourceRiskThreshold;
         options.MaxCharsPerChunk = request.MaxCharsPerChunk;
         options.AdditionalReviewRequirements = request.AdditionalReviewRequirements;
 

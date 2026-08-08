@@ -3,7 +3,7 @@ using CodeAtlas.Core.Models;
 using CodeAtlas.Core.Services;
 
 if (args.Length == 0) {
-    Console.Error.WriteLine("使い方: CodeAtlas.Cli <solution-file> [output-dir] [review-requirements-file] [auto|full|diff]");
+    Console.Error.WriteLine("使い方: CodeAtlas.Cli <solution-file> [output-dir] [review-requirements-file] [auto|full|diff] [full|review]");
     return 1;
 }
 
@@ -14,6 +14,7 @@ var outputDirectory = args.Length >= 2 ? args[1] : Path.Combine(Directory.GetCur
 var additionalReviewRequirements = args.Length >= 3 && !string.IsNullOrWhiteSpace(args[2]) ? File.ReadAllText(args[2]) : null;
 
 var modeText = args.Length >= 4 ? args[3] : "auto";
+var detailText = args.Length >= 5 ? args[4] : "full";
 
 var latestSnapshotPath = Path.Combine(Path.GetFullPath(outputDirectory), "metadata", "CodeAtlas.snapshot.latest.json");
 
@@ -24,10 +25,17 @@ var snapshotDiffMode = modeText.ToLowerInvariant() switch {
     _ => throw new InvalidOperationException("出力モードは auto / full / diff のいずれかを指定してください。")
 };
 
+var outputDetailMode = detailText.ToLowerInvariant() switch {
+    "full" => MarkdownDetailMode.Full,
+    "review" => MarkdownDetailMode.ReviewOptimized,
+    _ => throw new InvalidOperationException("出力詳細度は full / review のいずれかを指定してください。")
+};
+
 var request = new AnalyzerRunRequest {
     SolutionPath = solutionPath,
     OutputDirectory = outputDirectory,
     AdditionalReviewRequirements = additionalReviewRequirements,
+    OutputDetailMode = outputDetailMode,
     SnapshotDiffMode = snapshotDiffMode,
     IncludeChangedFileContent = true,
     IncludeDeletedFileEntries = true,

@@ -9,6 +9,8 @@ public sealed class AnalyzerRunRequest {
     public bool MaskSecrets { get; set; } = true;
     public bool IncludeFormDesignerFiles { get; set; }
     public bool EnableAnalysisCache { get; set; } = true;
+    public MarkdownDetailMode OutputDetailMode { get; set; } = MarkdownDetailMode.Full;
+    public int ReviewFullSourceRiskThreshold { get; set; } = 10;
     public int MaxCharsPerChunk { get; set; } = 120_000;
     public ZipOutputMode ZipOutputMode { get; set; } = ZipOutputMode.None;
 

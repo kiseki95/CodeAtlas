@@ -11,6 +11,7 @@ internal static class AnalysisRunRequestFactory {
         UseGitIgnore = model.UseGitIgnore,
         MaskSecrets = model.MaskSecrets,
         IncludeFormDesignerFiles = model.IncludeFormDesignerFiles,
+        OutputDetailMode = model.OutputDetailMode,
         MaxCharsPerChunk = model.MaxCharsPerChunk,
         ZipOutputMode = model.ZipOutputMode,
         ProjectExportScope = model.ProjectExportScope,

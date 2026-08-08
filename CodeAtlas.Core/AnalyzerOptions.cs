@@ -8,6 +8,8 @@ internal sealed class AnalyzerOptions {
     public bool MaskSecrets { get; set; } = true;
     public bool IncludeFormDesignerFiles { get; set; }
     public bool EnableAnalysisCache { get; set; } = true;
+    public MarkdownDetailMode OutputDetailMode { get; set; } = MarkdownDetailMode.Full;
+    public int ReviewFullSourceRiskThreshold { get; set; } = 10;
 
     public string? AdditionalReviewRequirements { get; set; }
 
@@ -31,4 +33,5 @@ internal sealed class AnalyzerOptions {
     public bool RequireBaselineSnapshot { get; set; } = true;
 
     public bool IsSnapshotDiffMode => SnapshotDiffMode != SnapshotDiffMode.None;
+    public bool IsReviewOptimized => OutputDetailMode == MarkdownDetailMode.ReviewOptimized;
 }

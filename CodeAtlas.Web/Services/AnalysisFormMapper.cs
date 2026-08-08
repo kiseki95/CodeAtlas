@@ -11,6 +11,7 @@ internal static class AnalysisFormMapper {
         destination.MaskSecrets = source.MaskSecrets;
         destination.IncludeFormDesignerFiles = source.IncludeFormDesignerFiles;
         destination.EnableTokenCompression = source.EnableTokenCompression;
+        destination.OutputDetailMode = Enum.IsDefined(typeof(MarkdownDetailMode), source.OutputDetailMode) ? (MarkdownDetailMode)source.OutputDetailMode : MarkdownDetailMode.ReviewOptimized;
         destination.MaxCharsPerChunk = source.MaxCharsPerChunk > 0 ? source.MaxCharsPerChunk : 120_000;
         destination.ZipOutputMode = Enum.IsDefined(typeof(ZipOutputMode), source.ZipOutputMode) ? (ZipOutputMode)source.ZipOutputMode : ZipOutputMode.None;
     }
@@ -23,6 +24,7 @@ internal static class AnalysisFormMapper {
         MaskSecrets = source.MaskSecrets,
         IncludeFormDesignerFiles = source.IncludeFormDesignerFiles,
         EnableTokenCompression = source.EnableTokenCompression,
+        OutputDetailMode = (int)source.OutputDetailMode,
         MaxCharsPerChunk = source.MaxCharsPerChunk,
         ZipOutputMode = (int)source.ZipOutputMode
     };
