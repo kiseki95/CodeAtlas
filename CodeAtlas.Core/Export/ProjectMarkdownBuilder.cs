@@ -14,12 +14,11 @@ internal static class ProjectMarkdownBuilder {
             AppendReviewArchitectureMaps(builder, project);
         } else {
             AppendArchitectureMaps(builder, project);
-            AppendFileLists(builder, project);
         }
 
-        builder.AppendLine();
-        builder.AppendLine("---");
-        builder.AppendLine();
+        if (project.CodeFiles.Count > 0 || project.NonCodeFiles.Count > 0) {
+            AppendSeparator(builder);
+        }
 
         foreach (var file in project.NonCodeFiles.OrderBy(file => file.RelativeFilePath)) {
             AppendNonCodeFile(builder, file, options, reviewContext.ClassifyNonCodeFile(project.ProjectName, file, options));
@@ -74,19 +73,23 @@ internal static class ProjectMarkdownBuilder {
     }
 
     private static void AppendPriorityFiles(StringBuilder builder, ProjectAnalysisResult project) {
-        builder.AppendLine("## Review Priority Top Files");
-        builder.AppendLine();
-
-        var files = project.CodeFiles.OrderByDescending(file => file.RiskScore).ThenBy(file => file.RelativeFilePath, StringComparer.Ordinal).Take(10).ToArray();
+        var files = project.CodeFiles
+            .Where(file => file.RiskScore > 0 || file.RiskReasons.Count > 0)
+            .OrderByDescending(file => file.RiskScore)
+            .ThenBy(file => file.RelativeFilePath, StringComparer.Ordinal)
+            .Take(10)
+            .ToArray();
 
         if (files.Length == 0) {
-            builder.AppendLine("- _(なし)_");
-        } else {
-            foreach (var file in files) {
-                var reasons = file.RiskReasons.Count == 0 ? "-" : string.Join(" / ", file.RiskReasons);
-                builder.AppendLine($"- **Score {file.RiskScore}** : " + MarkdownFormatting.NormalizePath(file.RelativeFilePath));
-                builder.AppendLine($"  - {reasons}");
-            }
+            return;
+        }
+
+        builder.AppendLine("## Review Priority Top Files");
+        builder.AppendLine();
+        foreach (var file in files) {
+            var reasons = file.RiskReasons.Count == 0 ? "-" : string.Join(" / ", file.RiskReasons);
+            builder.AppendLine($"- **Score {file.RiskScore}** : " + MarkdownFormatting.NormalizePath(file.RelativeFilePath));
+            builder.AppendLine($"  - {reasons}");
         }
 
         builder.AppendLine();
@@ -122,23 +125,21 @@ internal static class ProjectMarkdownBuilder {
     }
 
     private static void AppendArchitectureMaps(StringBuilder builder, ProjectAnalysisResult project) {
-        builder.AppendLine("## Namespace Dependency Graph");
-        builder.AppendLine();
-        builder.AppendLine(DependencyGraphExporter.BuildProjectNamespaceGraph(project));
-        builder.AppendLine();
+        if (DependencyGraphExporter.HasProjectNamespaceGraphData(project)) {
+            builder.AppendLine("## Namespace Dependency Graph");
+            builder.AppendLine();
+            builder.AppendLine(DependencyGraphExporter.BuildProjectNamespaceGraph(project));
+            builder.AppendLine();
+        }
 
-        builder.AppendLine("## ProjectReference");
-        builder.AppendLine();
-        AppendValues(builder, project.ProjectReferences.OrderBy(reference => reference));
+        AppendSectionValues(builder, "ProjectReference", project.ProjectReferences.OrderBy(reference => reference));
 
         AppendMultiMap(builder, "Namespace マップ", project.NamespaceMap);
 
-        builder.AppendLine();
-        builder.AppendLine("## using 依存集計");
-        builder.AppendLine();
-        if (project.UsingCounts.Count == 0) {
-            builder.AppendLine("- _(なし)_");
-        } else {
+        if (project.UsingCounts.Count > 0) {
+            builder.AppendLine();
+            builder.AppendLine("## using 依存集計");
+            builder.AppendLine();
             foreach (var pair in project.UsingCounts.OrderByDescending(pair => pair.Value).ThenBy(pair => pair.Key)) {
                 builder.AppendLine($"- **{pair.Key}** : {pair.Value}");
             }
@@ -149,42 +150,24 @@ internal static class ProjectMarkdownBuilder {
         AppendMultiMap(builder, "Namespace 依存マップ", project.NamespaceDependencyMap);
         AppendMultiMap(builder, "クラス依存マップ", project.ClassDependencyMap);
 
-        builder.AppendLine();
-        builder.AppendLine("## DI 登録候補");
-        builder.AppendLine();
-        if (project.DiRegistrations.Count == 0) {
-            builder.AppendLine("- _(なし)_");
-        } else {
+        if (project.DiRegistrations.Count > 0) {
+            builder.AppendLine();
+            builder.AppendLine("## DI 登録候補");
+            builder.AppendLine();
             foreach (var registration in project.DiRegistrations.OrderBy(item => item.FileName).ThenBy(item => item.LineNumber)) {
                 var implementation = string.IsNullOrWhiteSpace(registration.ImplementationType) ? "" : $" -> {registration.ImplementationType}";
                 builder.AppendLine($"- **{registration.Kind}** : " + $"{registration.FileName}:{registration.LineNumber} : " + $"{registration.ServiceType}{implementation}");
             }
         }
 
-        builder.AppendLine();
-        builder.AppendLine("## 独自DIラッパー候補");
-        builder.AppendLine();
-        if (project.DiWrapperCandidates.Count == 0) {
-            builder.AppendLine("- _(なし)_");
-        } else {
+        if (project.DiWrapperCandidates.Count > 0) {
+            builder.AppendLine();
+            builder.AppendLine("## 独自DIラッパー候補");
+            builder.AppendLine();
             foreach (var wrapper in project.DiWrapperCandidates.OrderBy(item => item.FileName).ThenBy(item => item.LineNumber)) {
                 builder.AppendLine($"- **{wrapper.ContainingType}.{wrapper.MethodName}** : " + $"{wrapper.FileName}:{wrapper.LineNumber}");
             }
         }
-    }
-
-    private static void AppendFileLists(StringBuilder builder, ProjectAnalysisResult project) {
-        builder.AppendLine();
-        builder.AppendLine("## コードファイル一覧");
-        builder.AppendLine();
-        foreach (var file in project.CodeFiles.OrderBy(file => file.RelativeFilePath)) {
-            builder.AppendLine($"- {MarkdownFormatting.NormalizePath(file.RelativeFilePath)}");
-        }
-
-        builder.AppendLine();
-        builder.AppendLine("## 補助ファイル一覧");
-        builder.AppendLine();
-        AppendValues(builder, project.NonCodeFiles.OrderBy(file => file.RelativeFilePath).Select(file => MarkdownFormatting.NormalizePath(file.RelativeFilePath)));
     }
 
     private static void AppendNonCodeFile(StringBuilder builder, NonCodeFileAnalysisResult file, AnalyzerOptions options, ReviewFileDetail detail) {
@@ -313,27 +296,28 @@ internal static class ProjectMarkdownBuilder {
     private static string GetShortHash(string content) => SnapshotHashService.ComputeSha256(content)[..12];
 
     private static void AppendMultiMap(StringBuilder builder, string title, Dictionary<string, HashSet<string>> map) {
+        if (map.Count == 0) {
+            return;
+        }
+
         builder.AppendLine();
         builder.AppendLine($"## {title}");
         builder.AppendLine();
-
-        if (map.Count == 0) {
-            builder.AppendLine("- _(なし)_");
-            return;
-        }
 
         foreach (var pair in map.OrderBy(pair => pair.Key)) {
             builder.AppendLine($"- **{pair.Key}** : " + string.Join(", ", pair.Value.OrderBy(value => value)));
         }
     }
 
-    private static void AppendValues(StringBuilder builder, IEnumerable<string> values) {
+    private static void AppendSectionValues(StringBuilder builder, string title, IEnumerable<string> values) {
         var items = values.ToArray();
         if (items.Length == 0) {
-            builder.AppendLine("- _(なし)_");
             return;
         }
 
+        builder.AppendLine();
+        builder.AppendLine($"## {title}");
+        builder.AppendLine();
         foreach (var value in items) {
             builder.AppendLine($"- {value}");
         }

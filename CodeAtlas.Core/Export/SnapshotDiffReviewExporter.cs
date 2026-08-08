@@ -47,10 +47,15 @@ internal static class SnapshotDiffReviewExporter {
             builder.AppendLine($"- Current project count: " + diff.CurrentSnapshot.Projects.Count);
         }
 
-        builder.AppendLine();
-        builder.AppendLine("## Changed Projects");
-        builder.AppendLine();
-        AppendList(builder, changedProjects);
+        if (changedProjects.Length > 0) {
+            builder.AppendLine();
+            builder.AppendLine("## Changed Projects");
+            builder.AppendLine();
+            foreach (var project in changedProjects) {
+                builder.AppendLine($"- {project}");
+            }
+        }
+
         builder.AppendLine();
         builder.AppendLine("## Note");
         builder.AppendLine();
@@ -98,21 +103,20 @@ internal static class SnapshotDiffReviewExporter {
     }
 
     private static void AppendChangedFileSection(StringBuilder builder, string title, SnapshotDiffResult diff, SnapshotChangeKind kind) {
-        builder.AppendLine($"## {title}");
-        builder.AppendLine();
-
         var files = diff.ChangedFiles.Where(file => file.ChangeKind == kind)
             .OrderBy(file => file.ProjectName, StringComparer.OrdinalIgnoreCase)
             .ThenBy(file => file.RelativePath, StringComparer.OrdinalIgnoreCase)
             .ToArray();
 
         if (files.Length == 0) {
-            builder.AppendLine("- _(none)_");
-        } else {
-            foreach (var file in files) {
-                var project = string.IsNullOrWhiteSpace(file.ProjectName) ? "" : $" ({file.ProjectName})";
-                builder.AppendLine($"- {MarkdownFormatting.NormalizePath(file.RelativePath)}" + project);
-            }
+            return;
+        }
+
+        builder.AppendLine($"## {title}");
+        builder.AppendLine();
+        foreach (var file in files) {
+            var project = string.IsNullOrWhiteSpace(file.ProjectName) ? "" : $" ({file.ProjectName})";
+            builder.AppendLine($"- {MarkdownFormatting.NormalizePath(file.RelativePath)}" + project);
         }
 
         builder.AppendLine();
@@ -123,17 +127,6 @@ internal static class SnapshotDiffReviewExporter {
         builder.AppendLine($"- Added: {files.Count(file => file.ChangeKind == SnapshotChangeKind.Added)}");
         builder.AppendLine($"- Modified: {files.Count(file => file.ChangeKind == SnapshotChangeKind.Modified)}");
         builder.AppendLine($"- Deleted: {files.Count(file => file.ChangeKind == SnapshotChangeKind.Deleted)}");
-    }
-
-    private static void AppendList(StringBuilder builder, IReadOnlyCollection<string> values) {
-        if (values.Count == 0) {
-            builder.AppendLine("- _(none)_");
-            return;
-        }
-
-        foreach (var value in values) {
-            builder.AppendLine($"- {value}");
-        }
     }
 
     private static string Write(string directory, string fileName, StringBuilder builder) {

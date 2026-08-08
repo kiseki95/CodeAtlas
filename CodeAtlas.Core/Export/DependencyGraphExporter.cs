@@ -4,6 +4,10 @@ using System.Text;
 namespace CodeAtlas.Core.Export;
 
 internal static class DependencyGraphExporter {
+    public static bool HasSolutionProjectGraphData(SolutionAnalysisResult result) => result.Projects.Any(project => project.ProjectReferences.Count > 0);
+
+    public static bool HasProjectNamespaceGraphData(ProjectAnalysisResult project) => project.NamespaceDependencyMap.Keys.Any(ShouldIncludeNamespace);
+
     public static string BuildSolutionProjectGraph(SolutionAnalysisResult result) {
         var sb = new StringBuilder();
 

@@ -39,10 +39,12 @@ internal static class SnapshotChangedContentBuilder {
 
     private static int AppendCurrentFiles(StringBuilder builder, SolutionAnalysisResult result, IReadOnlyDictionary<string, SnapshotDiffFile> changedByKey, AnalyzerOptions options) {
         var writtenCount = 0;
+        var writtenProjects = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
         foreach (var file in result.SolutionLevelFiles.OrderBy(file => file.RelativeFilePath, StringComparer.Ordinal)) {
             if (TryGetChange(changedByKey, SolutionLevelProjectName, file.RelativeFilePath, out var change)) {
-                AppendNonCodeFile(builder, SolutionLevelProjectName, file, change, options);
+                AppendProjectHeader(builder, SolutionLevelProjectName, writtenProjects);
+                AppendNonCodeFile(builder, file, change, options);
                 writtenCount++;
             }
         }
@@ -50,14 +52,16 @@ internal static class SnapshotChangedContentBuilder {
         foreach (var project in result.Projects.OrderBy(project => project.ProjectName, StringComparer.Ordinal)) {
             foreach (var file in project.CodeFiles.OrderByDescending(file => file.RiskScore).ThenBy(file => file.RelativeFilePath, StringComparer.Ordinal)) {
                 if (TryGetChange(changedByKey, project.ProjectName, file.RelativeFilePath, out var change)) {
-                    AppendCodeFile(builder, project.ProjectName, file, change, options);
+                    AppendProjectHeader(builder, project.ProjectName, writtenProjects);
+                    AppendCodeFile(builder, file, change, options);
                     writtenCount++;
                 }
             }
 
             foreach (var file in project.NonCodeFiles.OrderBy(file => file.RelativeFilePath, StringComparer.Ordinal)) {
                 if (TryGetChange(changedByKey, project.ProjectName, file.RelativeFilePath, out var change)) {
-                    AppendNonCodeFile(builder, project.ProjectName, file, change, options);
+                    AppendProjectHeader(builder, project.ProjectName, writtenProjects);
+                    AppendNonCodeFile(builder, file, change, options);
                     writtenCount++;
                 }
             }
@@ -66,8 +70,8 @@ internal static class SnapshotChangedContentBuilder {
         return writtenCount;
     }
 
-    private static void AppendCodeFile(StringBuilder builder, string projectName, CodeFileAnalysisResult file, SnapshotDiffFile change, AnalyzerOptions options) {
-        AppendFileHeader(builder, projectName, file.RelativeFilePath, change.ChangeKind);
+    private static void AppendCodeFile(StringBuilder builder, CodeFileAnalysisResult file, SnapshotDiffFile change, AnalyzerOptions options) {
+        AppendFileHeader(builder, file.RelativeFilePath, change.ChangeKind);
         builder.AppendLine($"- RiskScore: **{file.RiskScore}**");
         if (file.RiskReasons.Count > 0) {
             builder.AppendLine($"- RiskReasons: {string.Join(" / ", file.RiskReasons)}");
@@ -97,8 +101,8 @@ internal static class SnapshotChangedContentBuilder {
         }
     }
 
-    private static void AppendNonCodeFile(StringBuilder builder, string projectName, NonCodeFileAnalysisResult file, SnapshotDiffFile change, AnalyzerOptions options) {
-        AppendFileHeader(builder, projectName, file.RelativeFilePath, change.ChangeKind);
+    private static void AppendNonCodeFile(StringBuilder builder, NonCodeFileAnalysisResult file, SnapshotDiffFile change, AnalyzerOptions options) {
+        AppendFileHeader(builder, file.RelativeFilePath, change.ChangeKind);
         var content = ContentMasker.Mask(file.Content, options);
         var chunks = TextChunker.Split(content, options.MaxCharsPerChunk);
 
@@ -111,9 +115,16 @@ internal static class SnapshotChangedContentBuilder {
         }
     }
 
-    private static void AppendFileHeader(StringBuilder builder, string projectName, string relativePath, SnapshotChangeKind changeKind) {
+    private static void AppendProjectHeader(StringBuilder builder, string projectName, ISet<string> writtenProjects) {
+        if (!writtenProjects.Add(projectName)) {
+            return;
+        }
+
         builder.AppendLine($"## Project: {projectName}");
         builder.AppendLine();
+    }
+
+    private static void AppendFileHeader(StringBuilder builder, string relativePath, SnapshotChangeKind changeKind) {
         builder.AppendLine($"### File: {MarkdownFormatting.NormalizePath(relativePath)}");
         builder.AppendLine();
         builder.AppendLine($"- ChangeKind: {changeKind}");

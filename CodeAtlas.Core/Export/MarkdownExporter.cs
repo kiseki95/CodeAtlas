@@ -6,7 +6,7 @@ namespace CodeAtlas.Core.Export;
 
 internal static class MarkdownExporter {
     private const string ReviewOptimizationHeading = "## レビュー最適化";
-    private const int OutputFormatVersion = 1;
+    private const int OutputFormatVersion = 2;
 
     public static IReadOnlyList<string> Export(SolutionAnalysisResult result, string outputRootDirectory, AnalyzerOptions options, ReviewExportContext reviewContext) {
         var markdownDirectory = OutputLayout.GetMarkdownDirectory(outputRootDirectory);
@@ -15,7 +15,7 @@ internal static class MarkdownExporter {
 
         var exportedPaths = new List<string> { ExportSolutionOverview(result, markdownDirectory, options) };
 
-        if (!options.IsReviewOptimized) {
+        if (!options.IsReviewOptimized && DependencyGraphExporter.HasSolutionProjectGraphData(result)) {
             exportedPaths.Add(ExportSolutionGraph(result, markdownDirectory));
         }
 
@@ -66,31 +66,32 @@ internal static class MarkdownExporter {
         builder.AppendLine($"- ソリューション名: {result.SolutionName}");
         builder.AppendLine($"- プロジェクト数: {result.Projects.Count}");
         builder.AppendLine($"- 生成日時: {DateTime.Now:yyyy-MM-dd HH:mm:ss}");
-        builder.AppendLine();
-        builder.AppendLine("## プロジェクト一覧");
-        builder.AppendLine();
 
-        foreach (var project in result.Projects.OrderBy(project => project.ProjectName)) {
-            var layer = project.LayerName is null ? "" : $" [{project.LayerName}]";
-            builder.AppendLine($"- **{project.ProjectName}**{layer} : " + MarkdownFormatting.NormalizePath(project.RelativeProjectPath));
+        var projects = result.Projects.OrderBy(project => project.ProjectName).ToArray();
+        if (projects.Length > 0) {
+            builder.AppendLine();
+            builder.AppendLine("## プロジェクト一覧");
+            builder.AppendLine();
+            foreach (var project in projects) {
+                var layer = project.LayerName is null ? "" : $" [{project.LayerName}]";
+                builder.AppendLine($"- **{project.ProjectName}**{layer} : " + MarkdownFormatting.NormalizePath(project.RelativeProjectPath));
+            }
         }
 
-        builder.AppendLine();
-        builder.AppendLine("## プロジェクト依存");
-        builder.AppendLine();
-
-        foreach (var project in result.Projects.OrderBy(project => project.ProjectName)) {
-            var references = project.ProjectReferences.Count == 0 ? "_(なし)_" : string.Join(", ", project.ProjectReferences.OrderBy(reference => reference));
-            builder.AppendLine($"- **{project.ProjectName}** -> {references}");
+        var projectsWithReferences = projects.Where(project => project.ProjectReferences.Count > 0).ToArray();
+        if (projectsWithReferences.Length > 0) {
+            builder.AppendLine();
+            builder.AppendLine("## プロジェクト依存");
+            builder.AppendLine();
+            foreach (var project in projectsWithReferences) {
+                builder.AppendLine($"- **{project.ProjectName}** -> {string.Join(", ", project.ProjectReferences.OrderBy(reference => reference))}");
+            }
         }
 
-        builder.AppendLine();
-        builder.AppendLine("## 依存方向違反");
-        builder.AppendLine();
-
-        if (result.DependencyViolations.Count == 0) {
-            builder.AppendLine("- _(なし)_");
-        } else {
+        if (result.DependencyViolations.Count > 0) {
+            builder.AppendLine();
+            builder.AppendLine("## 依存方向違反");
+            builder.AppendLine();
             foreach (var violation in result.DependencyViolations.OrderBy(item => item.FromProject).ThenBy(item => item.ToProject)) {
                 builder.AppendLine($"- **{violation.FromProject} [{violation.FromLayer}]** " + $"-> **{violation.ToProject} [{violation.ToLayer}]**");
             }
