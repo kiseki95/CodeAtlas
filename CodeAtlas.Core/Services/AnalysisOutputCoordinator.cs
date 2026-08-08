@@ -16,7 +16,7 @@ internal sealed class AnalysisOutputCoordinator {
         SnapshotDiffResult? snapshotDiff = null;
 
         if (request.SnapshotDiffMode == SnapshotDiffMode.None) {
-            exportedMarkdownPaths = MarkdownExporter.Export(analysisResult, outputDirectory, options, ReviewExportContext.Create(null, false));
+            exportedMarkdownPaths = await MarkdownExporter.ExportAsync(analysisResult, outputDirectory, options, ReviewExportContext.Create(null, false), cancellationToken);
         } else {
             if (baselineSnapshot is null) {
                 if (request.RequireBaselineSnapshot) {
@@ -28,10 +28,10 @@ internal sealed class AnalysisOutputCoordinator {
 
             snapshotDiff = CodeAtlasSnapshotComparer.Compare(baselineSnapshot, currentSnapshot);
 
-            var diffMarkdownPaths = SnapshotDiffReviewExporter.Export(analysisResult, snapshotDiff, outputDirectory, options);
+            var diffMarkdownPaths = await SnapshotDiffReviewExporter.ExportAsync(analysisResult, snapshotDiff, outputDirectory, options, cancellationToken);
             var reviewContext = ReviewExportContext.Create(snapshotDiff, request.IncludeChangedFileContent);
             if (ShouldExportFullMarkdown(request, options, outputDirectory)) {
-                var fullMarkdownPaths = MarkdownExporter.Export(analysisResult, outputDirectory, options, reviewContext);
+                var fullMarkdownPaths = await MarkdownExporter.ExportAsync(analysisResult, outputDirectory, options, reviewContext, cancellationToken);
                 exportedMarkdownPaths = fullMarkdownPaths.Concat(diffMarkdownPaths).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
             } else {
                 exportedMarkdownPaths = diffMarkdownPaths;

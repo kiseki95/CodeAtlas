@@ -1,10 +1,11 @@
 using System.Text;
+using CodeAtlas.Core.Export;
 using TokenAwareDictionaryCompression.Results;
 
 namespace CodeAtlas.Core.OutputCompression;
 
 internal sealed class CompressedOutputPublisher {
-    public async Task<IReadOnlyList<string>> PublishAsync(CompressionInput input, CompressionResult compressionResult, string compressedDirectory, CancellationToken cancellationToken) {
+    public async Task<IReadOnlyList<string>> PublishAsync(CompressionOutputInput input, CompressionResult compressionResult, string compressedDirectory, CancellationToken cancellationToken) {
         Directory.CreateDirectory(compressedDirectory);
 
         var compressedByDocumentId = compressionResult.Documents
@@ -15,7 +16,7 @@ internal sealed class CompressedOutputPublisher {
         foreach (var sourceFile in input.SourceFiles) {
             cancellationToken.ThrowIfCancellationRequested();
 
-            var rewritten = MarkdownRegionRewriter.Rewrite(sourceFile.Content, sourceFile.Regions, compressedByDocumentId);
+            var sourceContent = await File.ReadAllTextAsync(sourceFile.SourcePath, Encoding.UTF8, cancellationToken);
             var destinationPath = Path.Combine(compressedDirectory, sourceFile.RelativePath);
             var destinationDirectory =
                 Path.GetDirectoryName(destinationPath);
@@ -24,7 +25,7 @@ internal sealed class CompressedOutputPublisher {
                 Directory.CreateDirectory(destinationDirectory);
             }
 
-            await File.WriteAllTextAsync(destinationPath, rewritten, new UTF8Encoding(false), cancellationToken);
+            await GeneratedTextFileWriter.WriteAsync(destinationPath, writer => MarkdownRegionRewriter.Write(writer, sourceContent, sourceFile.Regions, compressedByDocumentId, cancellationToken), cancellationToken);
 
             compressedFilePaths.Add(destinationPath);
             manifestFiles.Add(CreateManifestFile(sourceFile, compressedDirectory, destinationPath));
@@ -43,7 +44,7 @@ internal sealed class CompressedOutputPublisher {
             .ToArray();
     }
 
-    private static OutputCompressionManifestFile CreateManifestFile(CompressionSourceFile sourceFile, string compressedDirectory, string destinationPath) {
+    private static OutputCompressionManifestFile CreateManifestFile(CompressionOutputSourceFile sourceFile, string compressedDirectory, string destinationPath) {
         return new OutputCompressionManifestFile {
             SourcePath = Normalize(sourceFile.RelativePath),
             CompressedPath = Normalize(Path.GetRelativePath(compressedDirectory, destinationPath)),
@@ -52,7 +53,7 @@ internal sealed class CompressedOutputPublisher {
         };
     }
 
-    private static OutputCompressionManifest CreateManifest(CompressionInput input, CompressionResult compressionResult, int compressedFileCount, List<OutputCompressionManifestFile> files) {
+    private static OutputCompressionManifest CreateManifest(CompressionOutputInput input, CompressionResult compressionResult, int compressedFileCount, List<OutputCompressionManifestFile> files) {
         var statistics = compressionResult.Statistics;
 
         return new OutputCompressionManifest {
@@ -62,7 +63,7 @@ internal sealed class CompressedOutputPublisher {
             CompressedFileCount = compressedFileCount,
             CSharpBlockCount = input.CSharpBlockCount,
             DependencyMapBlockCount = input.DependencyMapBlockCount,
-            CandidateCount = input.Candidates.Count,
+            CandidateCount = input.CandidateCount,
             DiagnosticCount = input.DiagnosticCount,
             DictionaryEntryCount = compressionResult.Plan.Entries.Count,
             OriginalTokenCount = statistics.OriginalTokenCount,

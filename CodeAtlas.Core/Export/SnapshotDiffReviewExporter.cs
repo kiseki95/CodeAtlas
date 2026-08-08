@@ -4,18 +4,27 @@ using CodeAtlas.Core.Models;
 namespace CodeAtlas.Core.Export;
 
 internal static class SnapshotDiffReviewExporter {
-    public static IReadOnlyList<string> Export(SolutionAnalysisResult result, SnapshotDiffResult diff, string outputRootDirectory, AnalyzerOptions options) {
+    public static IReadOnlyList<string> Export(SolutionAnalysisResult result, SnapshotDiffResult diff, string outputRootDirectory, AnalyzerOptions options) => ExportAsync(result, diff, outputRootDirectory, options).GetAwaiter().GetResult();
+
+    public static async Task<IReadOnlyList<string>> ExportAsync(SolutionAnalysisResult result, SnapshotDiffResult diff, string outputRootDirectory, AnalyzerOptions options, CancellationToken cancellationToken = default) {
         var directory = OutputLayout.GetDiffReviewDirectory(outputRootDirectory);
+        using var staging = GeneratedOutputStaging.Create(directory);
+        var stagingDirectory = staging.DirectoryPath;
 
-        Directory.CreateDirectory(directory);
-        GeneratedFileCleaner.DeleteTopLevelFiles(directory, "*.md");
+        var exporters = new Func<CancellationToken, Task<string>>[] {
+            _ => Task.FromResult(ExportOverview(result, diff, stagingDirectory)),
+            _ => Task.FromResult(ExportChangedFiles(diff, stagingDirectory)),
+            token => ExportChangedContentAsync(result, diff, stagingDirectory, options, token),
+            _ => Task.FromResult(ExportReviewPrompt(diff, stagingDirectory))
+        };
+        var paths = new string[exporters.Length];
+        var parallelOptions = new ParallelOptions { MaxDegreeOfParallelism = Math.Min(2, Math.Max(1, options.MaxDegreeOfParallelism)), CancellationToken = cancellationToken };
+        await Parallel.ForEachAsync(Enumerable.Range(0, exporters.Length), parallelOptions, async (index, token) => {
+            token.ThrowIfCancellationRequested();
+            paths[index] = await exporters[index](token);
+        });
 
-        return [
-            ExportOverview(result, diff, directory),
-            ExportChangedFiles(diff, directory),
-            ExportChangedContent(result, diff, directory, options),
-            ExportReviewPrompt(diff, directory)
-        ];
+        return staging.Publish(paths);
     }
 
     private static string ExportOverview(SolutionAnalysisResult result, SnapshotDiffResult diff, string directory) {
@@ -76,9 +85,7 @@ internal static class SnapshotDiffReviewExporter {
         return Write(directory, "01_changed-files.md", builder);
     }
 
-    private static string ExportChangedContent(SolutionAnalysisResult result, SnapshotDiffResult diff, string directory, AnalyzerOptions options) {
-        return GeneratedTextFileWriter.Write(Path.Combine(directory, "02_changed-content.md"), SnapshotChangedContentBuilder.Build(result, diff, options));
-    }
+    private static Task<string> ExportChangedContentAsync(SolutionAnalysisResult result, SnapshotDiffResult diff, string directory, AnalyzerOptions options, CancellationToken cancellationToken) => GeneratedTextFileWriter.WriteAsync(Path.Combine(directory, "02_changed-content.md"), writer => SnapshotChangedContentBuilder.Write(writer, result, diff, options, cancellationToken), cancellationToken);
 
     private static string ExportReviewPrompt(SnapshotDiffResult diff, string directory) {
         var changedFiles = diff.ChangedFiles.ToArray();

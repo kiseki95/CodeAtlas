@@ -51,6 +51,8 @@ internal sealed class CodeFileAnalysisResult {
     public string RelativeFilePath { get; set; } = "";
     public string FileName { get; set; } = "";
     public string SourceCode { get; set; } = "";
+    public Microsoft.CodeAnalysis.CSharp.LanguageVersion CSharpLanguageVersion { get; set; } = Microsoft.CodeAnalysis.CSharp.LanguageVersion.Default;
+    public HashSet<string> PreprocessorSymbols { get; } = new(StringComparer.Ordinal);
 
     public HashSet<string> Namespaces { get; } = new(StringComparer.Ordinal);
     public HashSet<string> UsingDirectives { get; } = new(StringComparer.Ordinal);
@@ -62,7 +64,6 @@ internal sealed class CodeFileAnalysisResult {
 
     public int RiskScore { get; set; }
     public List<string> RiskReasons { get; } = [];
-    public List<CodeFileChunk> CodeChunks { get; } = [];
 }
 
 internal sealed class NonCodeFileAnalysisResult {

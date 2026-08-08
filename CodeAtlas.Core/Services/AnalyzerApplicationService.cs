@@ -16,10 +16,13 @@ public sealed class AnalyzerApplicationService {
         AnalyzerRunRequestValidator.Validate(request);
 
         var solutionPath = Path.GetFullPath(request.SolutionPath);
-        var directories = AnalysisOutputDirectories.Create(request.OutputDirectory);
+        var outputDirectory = Path.GetFullPath(request.OutputDirectory);
+        using var outputDirectoryLease = await OutputDirectoryRunGate.EnterAsync(outputDirectory, cancellationToken);
+        using var processRunLease = await AnalyzerProcessRunGate.EnterAsync(cancellationToken);
+        var directories = AnalysisOutputDirectories.Create(outputDirectory);
         var options = AnalyzerOptionsFactory.Create(request);
         var cacheDirectory = FileAnalysisCache.GetDefaultDirectory(solutionPath);
-        var analysisCache = new FileAnalysisCache(cacheDirectory, options.MaxCharsPerChunk, options.EnableAnalysisCache, logger, solutionPath);
+        var analysisCache = new FileAnalysisCache(cacheDirectory, options.EnableAnalysisCache, logger, solutionPath);
 
         LogRunConfiguration(logger, request, solutionPath, directories.Root);
 
@@ -31,6 +34,8 @@ public sealed class AnalyzerApplicationService {
         progress?.Report("出力内容を準備しています...", 88);
 
         var outputPreparation = await _outputCoordinator.PrepareAsync(request, analysis, options, directories.Root, cancellationToken);
+        var projectCount = analysis.Projects.Count;
+        analysis = null!;
 
         if (outputPreparation.SnapshotDiff is not null) {
             logger?.Info("Snapshot diff changed files: " + outputPreparation.SnapshotDiff.ChangedFiles.Count());
@@ -73,7 +78,7 @@ public sealed class AnalyzerApplicationService {
         progress?.Report("完了", 100);
         logger?.Info("Done.");
 
-        return AnalyzerRunResultFactory.Create(solutionPath, directories, analysis, outputPreparation, compression, exportedMetadataPaths, zipArchivePath, cacheStatistics);
+        return AnalyzerRunResultFactory.Create(solutionPath, directories, projectCount, outputPreparation, compression, exportedMetadataPaths, zipArchivePath, cacheStatistics);
     }
 
     private static void LogRunConfiguration(IAnalysisLogger? logger, AnalyzerRunRequest request, string solutionPath, string outputDirectory) {

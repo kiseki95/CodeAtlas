@@ -1,5 +1,3 @@
-using System.Text;
-
 namespace CodeAtlas.Core.Export;
 
 internal static class MarkdownFormatting {
@@ -17,9 +15,9 @@ internal static class MarkdownFormatting {
         };
     }
 
-    public static void AppendFencedContent(StringBuilder builder, string filePath, string content) {
+    public static void AppendFencedContent(TextWriter builder, string filePath, string content) {
         builder.AppendLine($"```{GetFenceLanguage(filePath)}");
-        builder.AppendLine(content.TrimEnd());
+        builder.WriteLine(content.AsSpan().TrimEnd());
         builder.AppendLine("```");
     }
 }

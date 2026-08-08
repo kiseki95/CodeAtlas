@@ -31,16 +31,15 @@ internal sealed class OutputCompressionCoordinator {
         var compressedDirectory = OutputLayout.GetCompressedDirectory(outputRootDirectory);
 
         if (!request.EnableTokenCompression) {
-            CompressionDirectoryCleaner.Delete(compressedDirectory);
+            CompressionDirectoryCleaner.TryDelete(compressedDirectory);
             return OutputCompressionResultFactory.PassThrough(isEnabled: false, sourcePaths);
         }
 
         try {
-            CompressionDirectoryCleaner.Delete(compressedDirectory);
-
             var input = await _inputBuilder.BuildAsync(sourcePaths, outputRootDirectory, cancellationToken);
 
             if (input.Documents.Count == 0) {
+                CompressionDirectoryCleaner.TryDelete(compressedDirectory);
                 return OutputCompressionResultFactory.PassThrough(isEnabled: true, sourcePaths, input.SourceFiles.Count);
             }
 
@@ -49,17 +48,20 @@ internal sealed class OutputCompressionCoordinator {
             var compressionResult = _compressor.Compress(input.Documents, input.Candidates, _tokenCounter, CreateCompressionOptions(request));
 
             if (!compressionResult.IsCompressed) {
+                CompressionDirectoryCleaner.TryDelete(compressedDirectory);
                 return OutputCompressionResultFactory.NotCompressed(input, sourcePaths, compressionResult.Statistics);
             }
 
-            var artifactPaths = await _publisher.PublishAsync(input, compressionResult, compressedDirectory, cancellationToken);
+            var outputInput = CompressionOutputInput.Create(input);
+            input = null!;
+            using var staging = GeneratedOutputStaging.Create(compressedDirectory);
+            var stagingArtifactPaths = await _publisher.PublishAsync(outputInput, compressionResult, staging.DirectoryPath, cancellationToken);
+            var artifactPaths = staging.Publish(stagingArtifactPaths);
 
-            return OutputCompressionResultFactory.Compressed(input, artifactPaths, compressionResult.Statistics, compressionResult.Plan.Entries.Count);
+            return OutputCompressionResultFactory.Compressed(outputInput, artifactPaths, compressionResult.Statistics, compressionResult.Plan.Entries.Count);
         } catch (OperationCanceledException) {
-            CompressionDirectoryCleaner.TryDelete(compressedDirectory);
             throw;
         } catch (Exception ex) {
-            CompressionDirectoryCleaner.TryDelete(compressedDirectory);
             return OutputCompressionResultFactory.Failure(sourcePaths, ex);
         }
     }

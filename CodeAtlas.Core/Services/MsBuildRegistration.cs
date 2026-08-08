@@ -4,6 +4,7 @@ using Microsoft.Build.Locator;
 namespace CodeAtlas.Core.Services;
 
 internal static class MsBuildRegistration {
+    private static readonly object RegistrationLock = new();
     private static readonly string[] DotNetRoots = [
         @"C:\Program Files\dotnet",
         @"C:\Program Files (x86)\dotnet"
@@ -19,6 +20,14 @@ internal static class MsBuildRegistration {
             return;
         }
 
+        lock (RegistrationLock) {
+            if (!MSBuildLocator.IsRegistered) {
+                RegisterCore(logger);
+            }
+        }
+    }
+
+    private static void RegisterCore(IAnalysisLogger? logger) {
         var visualStudioInstance = MSBuildLocator.QueryVisualStudioInstances().Where(instance => instance.DiscoveryType != DiscoveryType.DotNetSdk).OrderByDescending(instance => instance.Version).FirstOrDefault();
 
         if (visualStudioInstance is not null) {

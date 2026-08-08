@@ -16,7 +16,7 @@ internal static class DependencyGraphExporter {
 
         var lines = new HashSet<string>(StringComparer.Ordinal);
 
-        foreach (var project in result.Projects.OrderBy(x => x.ProjectName)) {
+        foreach (var project in result.Projects.OrderBy(x => x.ProjectName, StringComparer.Ordinal)) {
             var projectNode = BuildNode(project.ProjectName);
 
             if (project.ProjectReferences.Count == 0) {
@@ -24,7 +24,7 @@ internal static class DependencyGraphExporter {
                 continue;
             }
 
-            foreach (var reference in project.ProjectReferences.OrderBy(x => x)) {
+            foreach (var reference in project.ProjectReferences.OrderBy(x => x, StringComparer.Ordinal)) {
                 var refNode = BuildNode(reference);
                 lines.Add($"    {projectNode.Id}[\"{projectNode.Label}\"] --> {refNode.Id}[\"{refNode.Label}\"]");
             }

@@ -98,8 +98,7 @@ internal static class RiskEvaluator {
             reasons.Add($"Many methods: {methodCount}");
         }
 
-        var lowered = fileResult.SourceCode.ToLowerInvariant();
-        var matchedKeywords = RiskKeywords.Where(k => lowered.Contains(k, StringComparison.Ordinal)).Distinct(StringComparer.Ordinal).ToList();
+        var matchedKeywords = RiskKeywords.Where(keyword => fileResult.SourceCode.Contains(keyword, StringComparison.OrdinalIgnoreCase)).Distinct(StringComparer.Ordinal).ToList();
 
         if (matchedKeywords.Count > 0) {
             score += Math.Min(10, matchedKeywords.Count * 2);

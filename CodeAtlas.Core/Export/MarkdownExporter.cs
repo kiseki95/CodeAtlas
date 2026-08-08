@@ -8,27 +8,32 @@ internal static class MarkdownExporter {
     private const string ReviewOptimizationHeading = "## レビュー最適化";
     private const int OutputFormatVersion = 2;
 
-    public static IReadOnlyList<string> Export(SolutionAnalysisResult result, string outputRootDirectory, AnalyzerOptions options, ReviewExportContext reviewContext) {
-        var markdownDirectory = OutputLayout.GetMarkdownDirectory(outputRootDirectory);
-        Directory.CreateDirectory(markdownDirectory);
-        GeneratedFileCleaner.DeleteTopLevelFiles(markdownDirectory, "*.md");
+    public static IReadOnlyList<string> Export(SolutionAnalysisResult result, string outputRootDirectory, AnalyzerOptions options, ReviewExportContext reviewContext) => ExportAsync(result, outputRootDirectory, options, reviewContext).GetAwaiter().GetResult();
 
-        var exportedPaths = new List<string> { ExportSolutionOverview(result, markdownDirectory, options) };
+    public static async Task<IReadOnlyList<string>> ExportAsync(SolutionAnalysisResult result, string outputRootDirectory, AnalyzerOptions options, ReviewExportContext reviewContext, CancellationToken cancellationToken = default) {
+        var markdownDirectory = OutputLayout.GetMarkdownDirectory(outputRootDirectory);
+        using var staging = GeneratedOutputStaging.Create(markdownDirectory);
+        var stagingDirectory = staging.DirectoryPath;
+
+        var exportedPaths = new List<string> { ExportSolutionOverview(result, stagingDirectory, options) };
 
         if (!options.IsReviewOptimized && DependencyGraphExporter.HasSolutionProjectGraphData(result)) {
-            exportedPaths.Add(ExportSolutionGraph(result, markdownDirectory));
+            exportedPaths.Add(ExportSolutionGraph(result, stagingDirectory));
         }
 
-        var index = 1;
-        foreach (var project in result.Projects.OrderBy(project => project.ProjectName)) {
-            var fileName = $"{index:D2}_{SanitizeFileName(project.ProjectName)}.md";
-            var path = Path.Combine(markdownDirectory, fileName);
-            GeneratedTextFileWriter.Write(path, ProjectMarkdownBuilder.Build(project, options, reviewContext));
-            exportedPaths.Add(path);
-            index++;
-        }
+        var projects = result.Projects.OrderBy(project => project.ProjectName, StringComparer.Ordinal).ToArray();
+        var projectPaths = new string[projects.Length];
+        var parallelOptions = new ParallelOptions { MaxDegreeOfParallelism = Math.Min(2, Math.Max(1, options.MaxDegreeOfParallelism)), CancellationToken = cancellationToken };
+        await Parallel.ForEachAsync(Enumerable.Range(0, projects.Length), parallelOptions, async (index, token) => {
+            var project = projects[index];
+            var fileName = $"{index + 1:D2}_{SanitizeFileName(project.ProjectName)}.md";
+            var path = Path.Combine(stagingDirectory, fileName);
+            projectPaths[index] = await GeneratedTextFileWriter.WriteAsync(path, writer => ProjectMarkdownBuilder.Write(writer, project, options, reviewContext, token), token);
+        });
 
-        return exportedPaths;
+        exportedPaths.AddRange(projectPaths);
+
+        return staging.Publish(exportedPaths);
     }
 
     public static bool HasOutput(string outputRootDirectory) {
@@ -67,7 +72,7 @@ internal static class MarkdownExporter {
         builder.AppendLine($"- プロジェクト数: {result.Projects.Count}");
         builder.AppendLine($"- 生成日時: {DateTime.Now:yyyy-MM-dd HH:mm:ss}");
 
-        var projects = result.Projects.OrderBy(project => project.ProjectName).ToArray();
+        var projects = result.Projects.OrderBy(project => project.ProjectName, StringComparer.Ordinal).ToArray();
         if (projects.Length > 0) {
             builder.AppendLine();
             builder.AppendLine("## プロジェクト一覧");
@@ -84,7 +89,7 @@ internal static class MarkdownExporter {
             builder.AppendLine("## プロジェクト依存");
             builder.AppendLine();
             foreach (var project in projectsWithReferences) {
-                builder.AppendLine($"- **{project.ProjectName}** -> {string.Join(", ", project.ProjectReferences.OrderBy(reference => reference))}");
+                builder.AppendLine($"- **{project.ProjectName}** -> {string.Join(", ", project.ProjectReferences.OrderBy(reference => reference, StringComparer.Ordinal))}");
             }
         }
 

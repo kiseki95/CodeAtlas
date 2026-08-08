@@ -69,7 +69,7 @@ internal sealed class CompressionInputBuilder {
                 ? MarkdownCompressibleRegionExtractor.Extract(sourcePath, relativePath, content)
                 : Array.Empty<ExtractedMarkdownRegion>();
 
-            sourceFiles.Add(new CompressionSourceFile(sourcePath, relativePath, content, regions));
+            sourceFiles.Add(new CompressionSourceFile(sourcePath, relativePath, regions));
         }
 
         return sourceFiles;

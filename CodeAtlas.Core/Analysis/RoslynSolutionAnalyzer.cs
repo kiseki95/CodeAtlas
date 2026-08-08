@@ -21,7 +21,7 @@ internal sealed class RoslynCodeAtlas {
         var solutionDirectory = Path.GetDirectoryName(solutionPath) ?? throw new InvalidOperationException("ソリューションディレクトリを取得できない。");
         _options = options;
         var gitIgnoreMatcher = GitIgnoreMatcher.Load(Path.Combine(solutionDirectory, ".gitignore"), solutionDirectory, options.UseGitIgnore);
-        var documentRunner = new DocumentAnalysisRunner(options);
+        var documentRunner = new DocumentAnalysisRunner();
         var projectAggregator = new ProjectAnalysisAggregator();
         _fileService = new FileInclusionService(solutionDirectory, options, gitIgnoreMatcher);
         _projectRunner = new ProjectAnalysisRunner(solution, options, _fileService, documentRunner, projectAggregator, analysisCache);
@@ -44,29 +44,27 @@ internal sealed class RoslynCodeAtlas {
         }
 
         var totalProjects = projects.Count;
-        var processedProjects = 0;
-
         var maxDegree = Math.Max(1, _options.MaxDegreeOfParallelism);
-        using var throttler = new SemaphoreSlim(maxDegree);
+        var projectParallelism = Math.Min(maxDegree, totalProjects);
+        var documentParallelism = Math.Max(1, maxDegree / projectParallelism);
+        var projectResults = new ProjectAnalysisResult?[totalProjects];
+        var completedProjects = 0;
+        var progressLock = new object();
+        var parallelOptions = new ParallelOptions { MaxDegreeOfParallelism = projectParallelism, CancellationToken = cancellationToken };
 
-        var tasks = projects.Select(async project => {
-            await throttler.WaitAsync(cancellationToken);
-            try {
-                var started = Interlocked.Increment(ref processedProjects);
-
-                ReportProjectProgress(progress, "プロジェクト解析中", project.Name, started - 1, totalProjects);
-
-                var projectResult = await _projectRunner.AnalyzeAsync(project, cancellationToken);
-
-                ReportProjectProgress(progress, "プロジェクト解析完了", project.Name, started, totalProjects);
-
-                return projectResult;
-            } finally {
-                throttler.Release();
+        await Parallel.ForEachAsync(Enumerable.Range(0, totalProjects), parallelOptions, async (index, token) => {
+            var project = projects[index];
+            lock (progressLock) {
+                ReportProjectProgress(progress, "プロジェクト解析中", project.Name, Volatile.Read(ref completedProjects), totalProjects);
             }
-        }).ToList();
 
-        var projectResults = await Task.WhenAll(tasks);
+            projectResults[index] = await _projectRunner.AnalyzeAsync(project, documentParallelism, token);
+
+            lock (progressLock) {
+                var completed = Interlocked.Increment(ref completedProjects);
+                ReportProjectProgress(progress, "プロジェクト解析完了", project.Name, completed, totalProjects);
+            }
+        });
 
         foreach (var projectResult in projectResults.Where(x => x is not null).OrderBy(x => x!.ProjectName, StringComparer.Ordinal)) {
             result.Projects.Add(projectResult!);

@@ -7,6 +7,12 @@ using System.Text;
 namespace CodeAtlas.Core.Infrastructure;
 
 internal static class RoslynTextChunker {
+    public static List<CodeFileChunk> Split(CodeFileAnalysisResult file, int maxChars, CancellationToken cancellationToken = default) {
+        var parseOptions = CSharpParseOptions.Default.WithLanguageVersion(file.CSharpLanguageVersion).WithPreprocessorSymbols(file.PreprocessorSymbols);
+        var root = CSharpSyntaxTree.ParseText(file.SourceCode, parseOptions, cancellationToken: cancellationToken).GetRoot(cancellationToken);
+        return Split(root, new SourceTextProvider(file.SourceCode), maxChars);
+    }
+
     public static List<CodeFileChunk> Split(SyntaxNode root, SourceTextProvider sourceProvider, int maxChars) {
         var source = sourceProvider.GetText(root);
         if (string.IsNullOrWhiteSpace(source) || source.Length <= maxChars) {
@@ -163,8 +169,7 @@ internal static class RoslynTextChunker {
             var take = Math.Min(maxChars, text.Length - offset);
 
             if (offset + take < text.Length) {
-                var window = text.Substring(offset, take);
-                var cut = window.LastIndexOf('\n');
+                var cut = text.AsSpan(offset, take).LastIndexOf('\n');
                 if (cut > take * 0.6) {
                     result.Add(new CodeFileChunk { Index = index++, Kind = kind, Hint = hint, Content = text.Substring(offset, cut + 1) });
                     offset += cut + 1;

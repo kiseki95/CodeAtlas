@@ -1,4 +1,3 @@
-using System.Text;
 using CodeAtlas.Core.Infrastructure;
 using CodeAtlas.Core.Models;
 using CodeAtlas.Core.Snapshot;
@@ -7,7 +6,12 @@ namespace CodeAtlas.Core.Export;
 
 internal static class ProjectMarkdownBuilder {
     public static string Build(ProjectAnalysisResult project, AnalyzerOptions options, ReviewExportContext reviewContext) {
-        var builder = new StringBuilder();
+        using var writer = new StringWriter();
+        Write(writer, project, options, reviewContext);
+        return writer.ToString();
+    }
+
+    public static void Write(TextWriter builder, ProjectAnalysisResult project, AnalyzerOptions options, ReviewExportContext reviewContext, CancellationToken cancellationToken = default) {
 
         AppendHeader(builder, project, options);
         if (options.IsReviewOptimized) {
@@ -21,17 +25,17 @@ internal static class ProjectMarkdownBuilder {
         }
 
         foreach (var file in project.NonCodeFiles.OrderBy(file => file.RelativeFilePath)) {
-            AppendNonCodeFile(builder, file, options, reviewContext.ClassifyNonCodeFile(project.ProjectName, file, options));
+            cancellationToken.ThrowIfCancellationRequested();
+            AppendNonCodeFile(builder, file, options, reviewContext.ClassifyNonCodeFile(project.ProjectName, file, options), cancellationToken);
         }
 
         foreach (var file in project.CodeFiles.OrderByDescending(file => file.RiskScore).ThenBy(file => file.RelativeFilePath)) {
-            AppendCodeFile(builder, file, options, reviewContext.ClassifyCodeFile(project.ProjectName, file, options));
+            cancellationToken.ThrowIfCancellationRequested();
+            AppendCodeFile(builder, file, options, reviewContext.ClassifyCodeFile(project.ProjectName, file, options), cancellationToken);
         }
-
-        return builder.ToString();
     }
 
-    private static void AppendHeader(StringBuilder builder, ProjectAnalysisResult project, AnalyzerOptions options) {
+    private static void AppendHeader(TextWriter builder, ProjectAnalysisResult project, AnalyzerOptions options) {
         builder.AppendLine($"# {project.ProjectName}");
         builder.AppendLine();
         builder.AppendLine($"- プロジェクト: " + MarkdownFormatting.NormalizePath(project.RelativeProjectPath));
@@ -72,7 +76,7 @@ internal static class ProjectMarkdownBuilder {
         }
     }
 
-    private static void AppendPriorityFiles(StringBuilder builder, ProjectAnalysisResult project) {
+    private static void AppendPriorityFiles(TextWriter builder, ProjectAnalysisResult project) {
         var files = project.CodeFiles
             .Where(file => file.RiskScore > 0 || file.RiskReasons.Count > 0)
             .OrderByDescending(file => file.RiskScore)
@@ -95,7 +99,7 @@ internal static class ProjectMarkdownBuilder {
         builder.AppendLine();
     }
 
-    private static void AppendReviewArchitectureMaps(StringBuilder builder, ProjectAnalysisResult project) {
+    private static void AppendReviewArchitectureMaps(TextWriter builder, ProjectAnalysisResult project) {
         AppendCompactValues(builder, "ProjectReference", project.ProjectReferences.OrderBy(reference => reference));
         AppendCompactMultiMap(builder, "Namespace 依存マップ", project.NamespaceDependencyMap);
         AppendCompactMultiMap(builder, "インターフェース実装マップ", project.InterfaceMap);
@@ -124,7 +128,7 @@ internal static class ProjectMarkdownBuilder {
         }
     }
 
-    private static void AppendArchitectureMaps(StringBuilder builder, ProjectAnalysisResult project) {
+    private static void AppendArchitectureMaps(TextWriter builder, ProjectAnalysisResult project) {
         if (DependencyGraphExporter.HasProjectNamespaceGraphData(project)) {
             builder.AppendLine("## Namespace Dependency Graph");
             builder.AppendLine();
@@ -170,7 +174,7 @@ internal static class ProjectMarkdownBuilder {
         }
     }
 
-    private static void AppendNonCodeFile(StringBuilder builder, NonCodeFileAnalysisResult file, AnalyzerOptions options, ReviewFileDetail detail) {
+    private static void AppendNonCodeFile(TextWriter builder, NonCodeFileAnalysisResult file, AnalyzerOptions options, ReviewFileDetail detail, CancellationToken cancellationToken) {
         if (detail == ReviewFileDetail.ChangedContentReference) {
             AppendContentReference(builder, file.RelativeFilePath, null);
             return;
@@ -187,9 +191,10 @@ internal static class ProjectMarkdownBuilder {
         }
 
         var content = ContentMasker.Mask(file.Content, options);
-        var chunks = TextChunker.Split(content, options.MaxCharsPerChunk);
+        var chunks = TextChunker.Split(content, options.MaxCharsPerChunk, cancellationToken);
 
         for (var index = 0; index < chunks.Count; index++) {
+            cancellationToken.ThrowIfCancellationRequested();
             var suffix = chunks.Count > 1 ? $" (Part {index + 1}/{chunks.Count})" : "";
             builder.AppendLine($"## File: {MarkdownFormatting.NormalizePath(file.RelativeFilePath)}{suffix}");
             builder.AppendLine();
@@ -198,29 +203,24 @@ internal static class ProjectMarkdownBuilder {
         }
     }
 
-    private static void AppendCodeFile(StringBuilder builder, CodeFileAnalysisResult file, AnalyzerOptions options, ReviewFileDetail detail) {
+    private static void AppendCodeFile(TextWriter builder, CodeFileAnalysisResult file, AnalyzerOptions options, ReviewFileDetail detail, CancellationToken cancellationToken) {
         if (detail == ReviewFileDetail.ChangedContentReference) {
             AppendContentReference(builder, file.RelativeFilePath, file);
             return;
         }
 
         if (detail == ReviewFileDetail.Signature) {
-            AppendCodeSignature(builder, file, options);
+            AppendCodeSignature(builder, file, options, cancellationToken);
             return;
         }
 
-        var chunks = file.CodeChunks.Count > 0
-            ? file.CodeChunks.Select(chunk => new CodeFileChunk { Index = chunk.Index, Kind = chunk.Kind, Hint = chunk.Hint, Content = ContentMasker.Mask(chunk.Content, options) }).ToArray()
-            : [new CodeFileChunk {
-                Index = 1,
-                Kind = "File",
-                Hint = "Whole file",
-                Content = ContentMasker.Mask(file.SourceCode, options)
-            }];
+        var chunks = RoslynTextChunker.Split(file, options.MaxCharsPerChunk, cancellationToken);
 
-        for (var index = 0; index < chunks.Length; index++) {
+        for (var index = 0; index < chunks.Count; index++) {
+            cancellationToken.ThrowIfCancellationRequested();
             var chunk = chunks[index];
-            var suffix = chunks.Length > 1 ? $" (Chunk {index + 1}/{chunks.Length})" : "";
+            var content = ContentMasker.Mask(chunk.Content, options);
+            var suffix = chunks.Count > 1 ? $" (Chunk {index + 1}/{chunks.Count})" : "";
             builder.AppendLine($"## File: {MarkdownFormatting.NormalizePath(file.RelativeFilePath)}{suffix}");
             builder.AppendLine();
             builder.AppendLine($"- RiskScore: **{file.RiskScore}**");
@@ -230,22 +230,23 @@ internal static class ProjectMarkdownBuilder {
 
             builder.AppendLine($"- ChunkKind: {chunk.Kind}");
             builder.AppendLine($"- ChunkHint: {chunk.Hint}");
-            builder.AppendLine($"- ChunkLength: {chunk.Content.Length}");
+            builder.AppendLine($"- ChunkLength: {content.Length}");
             builder.AppendLine();
-            MarkdownFormatting.AppendFencedContent(builder, file.FilePath, chunk.Content);
+            MarkdownFormatting.AppendFencedContent(builder, file.FilePath, content);
             AppendSeparator(builder);
         }
     }
 
-    private static void AppendCodeSignature(StringBuilder builder, CodeFileAnalysisResult file, AnalyzerOptions options) {
+    private static void AppendCodeSignature(TextWriter builder, CodeFileAnalysisResult file, AnalyzerOptions options, CancellationToken cancellationToken) {
         if (!CSharpReviewSignatureBuilder.TryBuild(file.SourceCode, out var signature)) {
             AppendCodeSummary(builder, file);
             return;
         }
 
         var maskedSignature = ContentMasker.Mask(signature, options);
-        var chunks = TextChunker.Split(maskedSignature, options.MaxCharsPerChunk);
+        var chunks = TextChunker.Split(maskedSignature, options.MaxCharsPerChunk, cancellationToken);
         for (var index = 0; index < chunks.Count; index++) {
+            cancellationToken.ThrowIfCancellationRequested();
             var suffix = chunks.Count > 1 ? $" (Part {index + 1}/{chunks.Count})" : "";
             builder.AppendLine($"## File: {MarkdownFormatting.NormalizePath(file.RelativeFilePath)}{suffix}");
             builder.AppendLine();
@@ -258,7 +259,7 @@ internal static class ProjectMarkdownBuilder {
         }
     }
 
-    private static void AppendCodeSummary(StringBuilder builder, CodeFileAnalysisResult file) {
+    private static void AppendCodeSummary(TextWriter builder, CodeFileAnalysisResult file) {
         builder.AppendLine($"## File: {MarkdownFormatting.NormalizePath(file.RelativeFilePath)}");
         builder.AppendLine();
         builder.AppendLine("- Detail: Summary only; signature unavailable because the source contains syntax errors");
@@ -275,7 +276,7 @@ internal static class ProjectMarkdownBuilder {
         AppendSeparator(builder);
     }
 
-    private static void AppendContentReference(StringBuilder builder, string relativeFilePath, CodeFileAnalysisResult? file) {
+    private static void AppendContentReference(TextWriter builder, string relativeFilePath, CodeFileAnalysisResult? file) {
         builder.AppendLine($"## File: {MarkdownFormatting.NormalizePath(relativeFilePath)}");
         builder.AppendLine();
         builder.AppendLine("- Detail: Full content is in diff-review/02_changed-content.md");
@@ -286,7 +287,7 @@ internal static class ProjectMarkdownBuilder {
         AppendSeparator(builder);
     }
 
-    private static void AppendRisk(StringBuilder builder, CodeFileAnalysisResult file) {
+    private static void AppendRisk(TextWriter builder, CodeFileAnalysisResult file) {
         builder.AppendLine($"- RiskScore: {file.RiskScore}");
         if (file.RiskReasons.Count > 0) {
             builder.AppendLine($"- RiskReasons: {string.Join(" / ", file.RiskReasons)}");
@@ -295,7 +296,7 @@ internal static class ProjectMarkdownBuilder {
 
     private static string GetShortHash(string content) => SnapshotHashService.ComputeSha256(content)[..12];
 
-    private static void AppendMultiMap(StringBuilder builder, string title, Dictionary<string, HashSet<string>> map) {
+    private static void AppendMultiMap(TextWriter builder, string title, Dictionary<string, HashSet<string>> map) {
         if (map.Count == 0) {
             return;
         }
@@ -309,7 +310,7 @@ internal static class ProjectMarkdownBuilder {
         }
     }
 
-    private static void AppendSectionValues(StringBuilder builder, string title, IEnumerable<string> values) {
+    private static void AppendSectionValues(TextWriter builder, string title, IEnumerable<string> values) {
         var items = values.ToArray();
         if (items.Length == 0) {
             return;
@@ -323,7 +324,7 @@ internal static class ProjectMarkdownBuilder {
         }
     }
 
-    private static void AppendCompactValues(StringBuilder builder, string title, IEnumerable<string> values) {
+    private static void AppendCompactValues(TextWriter builder, string title, IEnumerable<string> values) {
         var items = values.ToArray();
         if (items.Length == 0) {
             return;
@@ -337,7 +338,7 @@ internal static class ProjectMarkdownBuilder {
         }
     }
 
-    private static void AppendCompactMultiMap(StringBuilder builder, string title, IReadOnlyDictionary<string, HashSet<string>> map) {
+    private static void AppendCompactMultiMap(TextWriter builder, string title, IReadOnlyDictionary<string, HashSet<string>> map) {
         if (map.Count == 0) {
             return;
         }
@@ -350,7 +351,7 @@ internal static class ProjectMarkdownBuilder {
         }
     }
 
-    private static void AppendSeparator(StringBuilder builder) {
+    private static void AppendSeparator(TextWriter builder) {
         builder.AppendLine();
         builder.AppendLine("---");
         builder.AppendLine();

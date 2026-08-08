@@ -24,7 +24,7 @@ internal sealed class AnalyzerOptions {
     public List<string> ExcludeFilePatterns { get; } = [];
     public List<string> AdditionalMaskRegex { get; } = [];
     public List<LayerRule> LayerRules { get; } = [];
-    public int MaxDegreeOfParallelism { get; set; } = Math.Max(1, Environment.ProcessorCount / 2);
+    public int MaxDegreeOfParallelism { get; set; } = Math.Min(4, Math.Max(1, Environment.ProcessorCount / 2));
     public SnapshotDiffMode SnapshotDiffMode { get; set; } = SnapshotDiffMode.None;
     public string? BaselineSnapshotPath { get; set; }
 

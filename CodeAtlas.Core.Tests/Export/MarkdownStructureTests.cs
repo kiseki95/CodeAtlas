@@ -79,6 +79,55 @@ public sealed class MarkdownStructureTests {
     }
 
     [Fact]
+    public async Task MarkdownExportAsync_UsesStableProjectOrderWhenWritesRunInParallel() {
+        var outputDirectory = CreateOutputDirectory();
+        try {
+            var result = new SolutionAnalysisResult { SolutionName = "Sample.sln", SolutionPath = "Sample.sln" };
+            result.Projects.Add(CreateProject("Zulu"));
+            result.Projects.Add(CreateProject("Alpha"));
+            result.Projects.Add(CreateProject("Äther"));
+            var options = CreateReviewOptions();
+            options.MaxDegreeOfParallelism = 4;
+            var reviewContext = ReviewExportContext.Create(null, false);
+            var expectedByProject = result.Projects.ToDictionary(project => project.ProjectName, project => ProjectMarkdownBuilder.Build(project, options, reviewContext), StringComparer.Ordinal);
+
+            var paths = await MarkdownExporter.ExportAsync(result, outputDirectory, options, reviewContext);
+
+            Assert.Equal(["00_solution-overview.md", "01_Alpha.md", "02_Zulu.md", "03_Äther.md"], paths.Select(Path.GetFileName));
+            Assert.StartsWith("# Alpha", await File.ReadAllTextAsync(paths[1]), StringComparison.Ordinal);
+            Assert.StartsWith("# Zulu", await File.ReadAllTextAsync(paths[2]), StringComparison.Ordinal);
+            Assert.StartsWith("# Äther", await File.ReadAllTextAsync(paths[3]), StringComparison.Ordinal);
+            Assert.Equal(expectedByProject["Alpha"], await File.ReadAllTextAsync(paths[1]));
+            Assert.Equal(expectedByProject["Zulu"], await File.ReadAllTextAsync(paths[2]));
+            Assert.Equal(expectedByProject["Äther"], await File.ReadAllTextAsync(paths[3]));
+        } finally {
+            DeleteOutputDirectory(outputDirectory);
+        }
+    }
+
+    [Fact]
+    public async Task MarkdownExportAsync_WhenCanceled_PreservesPreviousOutputAndRemovesStagingFiles() {
+        var outputDirectory = CreateOutputDirectory();
+        try {
+            var markdownDirectory = OutputLayout.GetMarkdownDirectory(outputDirectory);
+            Directory.CreateDirectory(markdownDirectory);
+            var previousPath = Path.Combine(markdownDirectory, "previous.md");
+            await File.WriteAllTextAsync(previousPath, "previous output");
+            var result = new SolutionAnalysisResult { SolutionName = "Sample.sln", SolutionPath = "Sample.sln" };
+            result.Projects.Add(CreateProject());
+            using var cancellation = new CancellationTokenSource();
+            cancellation.Cancel();
+
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => MarkdownExporter.ExportAsync(result, outputDirectory, CreateReviewOptions(), ReviewExportContext.Create(null, false), cancellation.Token));
+
+            Assert.Equal("previous output", await File.ReadAllTextAsync(previousPath));
+            Assert.Empty(Directory.EnumerateDirectories(outputDirectory, ".markdown.staging-*", SearchOption.TopDirectoryOnly));
+        } finally {
+            DeleteOutputDirectory(outputDirectory);
+        }
+    }
+
+    [Fact]
     public void SnapshotDiffExport_OmitsChangeKindSectionsWithoutFiles() {
         var outputDirectory = CreateOutputDirectory();
         try {
@@ -108,16 +157,20 @@ public sealed class MarkdownStructureTests {
                 ExistsInCurrentSource = true
             });
 
-            var paths = SnapshotDiffReviewExporter.Export(result, diff, outputDirectory, CreateFullOptions());
+            var options = CreateFullOptions();
+            var expectedChangedContent = SnapshotChangedContentBuilder.Build(result, diff, options);
+            var paths = SnapshotDiffReviewExporter.Export(result, diff, outputDirectory, options);
             var changedFiles = File.ReadAllText(paths.Single(path => Path.GetFileName(path) == "01_changed-files.md"));
             var changedContent = File.ReadAllText(paths.Single(path => Path.GetFileName(path) == "02_changed-content.md"));
 
+            Assert.Equal(["00_snapshot-diff-overview.md", "01_changed-files.md", "02_changed-content.md", "03_diff-review-prompt.md"], paths.Select(Path.GetFileName));
             Assert.Contains("## Modified", changedFiles);
             Assert.DoesNotContain("## Added", changedFiles);
             Assert.DoesNotContain("## Deleted", changedFiles);
             Assert.DoesNotContain("_(none)_", changedFiles);
             Assert.Equal(1, CountOccurrences(changedContent, "## Project: Sample"));
             Assert.Equal(2, CountOccurrences(changedContent, "### File:"));
+            Assert.Equal(expectedChangedContent, changedContent);
         } finally {
             DeleteOutputDirectory(outputDirectory);
         }
@@ -125,7 +178,9 @@ public sealed class MarkdownStructureTests {
 
     private static AnalyzerOptions CreateFullOptions() => new() { OutputDetailMode = MarkdownDetailMode.Full, MaskSecrets = true, MaxCharsPerChunk = 120_000 };
 
-    private static ProjectAnalysisResult CreateProject() => new() { ProjectName = "Sample", RelativeProjectPath = "Sample/Sample.csproj" };
+    private static AnalyzerOptions CreateReviewOptions() => new() { OutputDetailMode = MarkdownDetailMode.ReviewOptimized, MaskSecrets = true, MaxCharsPerChunk = 120_000 };
+
+    private static ProjectAnalysisResult CreateProject(string projectName = "Sample") => new() { ProjectName = projectName, RelativeProjectPath = $"{projectName}/{projectName}.csproj" };
 
     private static CodeFileAnalysisResult CreateCodeFile(int riskScore = 0) => new() {
         FilePath = Path.GetFullPath("Sample.cs"),

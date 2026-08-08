@@ -14,11 +14,11 @@ internal static class OutputCompressionResultFactory {
     }
 
     public static OutputCompressionResult NotCompressed(CompressionInput input, IReadOnlyList<string> sourcePaths, CompressionStatistics statistics) {
-        return Create(input, statistics, isCompressed: false, sourcePaths, generatedArtifactPaths: Array.Empty<string>(), dictionaryEntryCount: 0);
+        return Create(input.SourceFiles.Count, input.CSharpBlockCount, input.DependencyMapBlockCount, input.Candidates.Count, input.DiagnosticCount, statistics, isCompressed: false, sourcePaths, generatedArtifactPaths: Array.Empty<string>(), dictionaryEntryCount: 0);
     }
 
-    public static OutputCompressionResult Compressed(CompressionInput input, IReadOnlyList<string> artifactPaths, CompressionStatistics statistics, int dictionaryEntryCount) {
-        return Create(input, statistics, isCompressed: true, artifactPaths, artifactPaths, dictionaryEntryCount);
+    public static OutputCompressionResult Compressed(CompressionOutputInput input, IReadOnlyList<string> artifactPaths, CompressionStatistics statistics, int dictionaryEntryCount) {
+        return Create(input.SourceFiles.Count, input.CSharpBlockCount, input.DependencyMapBlockCount, input.CandidateCount, input.DiagnosticCount, statistics, isCompressed: true, artifactPaths, artifactPaths, dictionaryEntryCount);
     }
 
     public static OutputCompressionResult Failure(IReadOnlyList<string> sourcePaths, Exception exception) {
@@ -31,17 +31,17 @@ internal static class OutputCompressionResultFactory {
         };
     }
 
-    private static OutputCompressionResult Create(CompressionInput input, CompressionStatistics statistics, bool isCompressed, IReadOnlyList<string> archiveFilePaths, IReadOnlyList<string> generatedArtifactPaths, int dictionaryEntryCount) {
+    private static OutputCompressionResult Create(int sourceFileCount, int cSharpBlockCount, int dependencyMapBlockCount, int candidateCount, int diagnosticCount, CompressionStatistics statistics, bool isCompressed, IReadOnlyList<string> archiveFilePaths, IReadOnlyList<string> generatedArtifactPaths, int dictionaryEntryCount) {
         return new OutputCompressionResult {
             IsEnabled = true,
             IsCompressed = isCompressed,
             ArchiveFilePaths = archiveFilePaths,
             GeneratedArtifactPaths = generatedArtifactPaths,
-            SourceFileCount = input.SourceFiles.Count,
-            CSharpBlockCount = input.CSharpBlockCount,
-            DependencyMapBlockCount = input.DependencyMapBlockCount,
-            CandidateCount = input.Candidates.Count,
-            DiagnosticCount = input.DiagnosticCount,
+            SourceFileCount = sourceFileCount,
+            CSharpBlockCount = cSharpBlockCount,
+            DependencyMapBlockCount = dependencyMapBlockCount,
+            CandidateCount = candidateCount,
+            DiagnosticCount = diagnosticCount,
             DictionaryEntryCount = dictionaryEntryCount,
             OriginalTokenCount = statistics.OriginalTokenCount,
             CompressedTokenCount = statistics.CompressedTokenCount,

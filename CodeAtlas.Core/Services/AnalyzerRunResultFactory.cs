@@ -4,7 +4,7 @@ using CodeAtlas.Core.Analysis.Caching;
 namespace CodeAtlas.Core.Services;
 
 internal static class AnalyzerRunResultFactory {
-    public static AnalyzerRunResult Create(string solutionPath, AnalysisOutputDirectories directories, SolutionAnalysisResult analysis, AnalysisOutputPreparation outputPreparation, OutputCompressionResult compression, IReadOnlyList<string> exportedMetadataPaths, string? zipArchivePath, AnalysisCacheStatistics cacheStatistics) {
+    public static AnalyzerRunResult Create(string solutionPath, AnalysisOutputDirectories directories, int projectCount, AnalysisOutputPreparation outputPreparation, OutputCompressionResult compression, IReadOnlyList<string> exportedMetadataPaths, string? zipArchivePath, AnalysisCacheStatistics cacheStatistics) {
         return new AnalyzerRunResult {
             SolutionPath = solutionPath,
             OutputDirectory = directories.Root,
@@ -13,7 +13,7 @@ internal static class AnalyzerRunResultFactory {
             MetadataDirectory = directories.Metadata,
             DiffReviewDirectory = directories.DiffReview,
             CompressedOutputDirectory = directories.Compressed,
-            ProjectCount = analysis.Projects.Count,
+            ProjectCount = projectCount,
             OutputFileCount = compression.ArchiveFilePaths.Count +
                 exportedMetadataPaths.Count,
             CachedFileCount = cacheStatistics.HitCount,

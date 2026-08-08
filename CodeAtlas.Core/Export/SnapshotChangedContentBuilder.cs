@@ -1,4 +1,3 @@
-using System.Text;
 using CodeAtlas.Core.Infrastructure;
 using CodeAtlas.Core.Models;
 using CodeAtlas.Core.Snapshot;
@@ -9,7 +8,12 @@ internal static class SnapshotChangedContentBuilder {
     private const string SolutionLevelProjectName = "(solution)";
 
     public static string Build(SolutionAnalysisResult result, SnapshotDiffResult diff, AnalyzerOptions options) {
-        var builder = new StringBuilder();
+        using var writer = new StringWriter();
+        Write(writer, result, diff, options);
+        return writer.ToString();
+    }
+
+    public static void Write(TextWriter builder, SolutionAnalysisResult result, SnapshotDiffResult diff, AnalyzerOptions options, CancellationToken cancellationToken = default) {
         builder.AppendLine("# Changed Content");
         builder.AppendLine();
 
@@ -19,11 +23,11 @@ internal static class SnapshotChangedContentBuilder {
                 AppendDeletedFiles(builder, diff);
             }
 
-            return builder.ToString();
+            return;
         }
 
         var changedByKey = diff.ChangedFiles.ToDictionary(file => BuildKey(file.ProjectName, file.RelativePath), file => file, StringComparer.OrdinalIgnoreCase);
-        var writtenCount = AppendCurrentFiles(builder, result, changedByKey, options);
+        var writtenCount = AppendCurrentFiles(builder, result, changedByKey, options, cancellationToken);
 
         if (writtenCount == 0) {
             builder.AppendLine("- _(No added or modified files in current source)_");
@@ -33,35 +37,36 @@ internal static class SnapshotChangedContentBuilder {
         if (options.IncludeDeletedFileEntries) {
             AppendDeletedFiles(builder, diff);
         }
-
-        return builder.ToString();
     }
 
-    private static int AppendCurrentFiles(StringBuilder builder, SolutionAnalysisResult result, IReadOnlyDictionary<string, SnapshotDiffFile> changedByKey, AnalyzerOptions options) {
+    private static int AppendCurrentFiles(TextWriter builder, SolutionAnalysisResult result, IReadOnlyDictionary<string, SnapshotDiffFile> changedByKey, AnalyzerOptions options, CancellationToken cancellationToken) {
         var writtenCount = 0;
         var writtenProjects = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
         foreach (var file in result.SolutionLevelFiles.OrderBy(file => file.RelativeFilePath, StringComparer.Ordinal)) {
+            cancellationToken.ThrowIfCancellationRequested();
             if (TryGetChange(changedByKey, SolutionLevelProjectName, file.RelativeFilePath, out var change)) {
                 AppendProjectHeader(builder, SolutionLevelProjectName, writtenProjects);
-                AppendNonCodeFile(builder, file, change, options);
+                AppendNonCodeFile(builder, file, change, options, cancellationToken);
                 writtenCount++;
             }
         }
 
         foreach (var project in result.Projects.OrderBy(project => project.ProjectName, StringComparer.Ordinal)) {
             foreach (var file in project.CodeFiles.OrderByDescending(file => file.RiskScore).ThenBy(file => file.RelativeFilePath, StringComparer.Ordinal)) {
+                cancellationToken.ThrowIfCancellationRequested();
                 if (TryGetChange(changedByKey, project.ProjectName, file.RelativeFilePath, out var change)) {
                     AppendProjectHeader(builder, project.ProjectName, writtenProjects);
-                    AppendCodeFile(builder, file, change, options);
+                    AppendCodeFile(builder, file, change, options, cancellationToken);
                     writtenCount++;
                 }
             }
 
             foreach (var file in project.NonCodeFiles.OrderBy(file => file.RelativeFilePath, StringComparer.Ordinal)) {
+                cancellationToken.ThrowIfCancellationRequested();
                 if (TryGetChange(changedByKey, project.ProjectName, file.RelativeFilePath, out var change)) {
                     AppendProjectHeader(builder, project.ProjectName, writtenProjects);
-                    AppendNonCodeFile(builder, file, change, options);
+                    AppendNonCodeFile(builder, file, change, options, cancellationToken);
                     writtenCount++;
                 }
             }
@@ -70,7 +75,7 @@ internal static class SnapshotChangedContentBuilder {
         return writtenCount;
     }
 
-    private static void AppendCodeFile(StringBuilder builder, CodeFileAnalysisResult file, SnapshotDiffFile change, AnalyzerOptions options) {
+    private static void AppendCodeFile(TextWriter builder, CodeFileAnalysisResult file, SnapshotDiffFile change, AnalyzerOptions options, CancellationToken cancellationToken) {
         AppendFileHeader(builder, file.RelativeFilePath, change.ChangeKind);
         builder.AppendLine($"- RiskScore: **{file.RiskScore}**");
         if (file.RiskReasons.Count > 0) {
@@ -78,35 +83,31 @@ internal static class SnapshotChangedContentBuilder {
         }
 
         builder.AppendLine();
-        var chunks = file.CodeChunks.Count > 0
-            ? file.CodeChunks.Select(chunk => new CodeFileChunk { Index = chunk.Index, Kind = chunk.Kind, Hint = chunk.Hint, Content = ContentMasker.Mask(chunk.Content, options) }).ToArray()
-            : [new CodeFileChunk {
-                Index = 1,
-                Kind = "File",
-                Hint = "Whole file",
-                Content = ContentMasker.Mask(file.SourceCode, options)
-            }];
+        var chunks = RoslynTextChunker.Split(file, options.MaxCharsPerChunk, cancellationToken);
 
-        for (var index = 0; index < chunks.Length; index++) {
+        for (var index = 0; index < chunks.Count; index++) {
+            cancellationToken.ThrowIfCancellationRequested();
             var chunk = chunks[index];
-            var suffix = chunks.Length > 1 ? $" (Chunk {index + 1}/{chunks.Length})" : "";
+            var content = ContentMasker.Mask(chunk.Content, options);
+            var suffix = chunks.Count > 1 ? $" (Chunk {index + 1}/{chunks.Count})" : "";
             builder.AppendLine($"#### Chunk{suffix}");
             builder.AppendLine();
             builder.AppendLine($"- ChunkKind: {chunk.Kind}");
             builder.AppendLine($"- ChunkHint: {chunk.Hint}");
-            builder.AppendLine($"- ChunkLength: {chunk.Content.Length}");
+            builder.AppendLine($"- ChunkLength: {content.Length}");
             builder.AppendLine();
-            MarkdownFormatting.AppendFencedContent(builder, file.FilePath, chunk.Content);
+            MarkdownFormatting.AppendFencedContent(builder, file.FilePath, content);
             AppendSeparator(builder);
         }
     }
 
-    private static void AppendNonCodeFile(StringBuilder builder, NonCodeFileAnalysisResult file, SnapshotDiffFile change, AnalyzerOptions options) {
+    private static void AppendNonCodeFile(TextWriter builder, NonCodeFileAnalysisResult file, SnapshotDiffFile change, AnalyzerOptions options, CancellationToken cancellationToken) {
         AppendFileHeader(builder, file.RelativeFilePath, change.ChangeKind);
         var content = ContentMasker.Mask(file.Content, options);
-        var chunks = TextChunker.Split(content, options.MaxCharsPerChunk);
+        var chunks = TextChunker.Split(content, options.MaxCharsPerChunk, cancellationToken);
 
         for (var index = 0; index < chunks.Count; index++) {
+            cancellationToken.ThrowIfCancellationRequested();
             var suffix = chunks.Count > 1 ? $" (Part {index + 1}/{chunks.Count})" : "";
             builder.AppendLine($"#### Content{suffix}");
             builder.AppendLine();
@@ -115,7 +116,7 @@ internal static class SnapshotChangedContentBuilder {
         }
     }
 
-    private static void AppendProjectHeader(StringBuilder builder, string projectName, ISet<string> writtenProjects) {
+    private static void AppendProjectHeader(TextWriter builder, string projectName, ISet<string> writtenProjects) {
         if (!writtenProjects.Add(projectName)) {
             return;
         }
@@ -124,13 +125,13 @@ internal static class SnapshotChangedContentBuilder {
         builder.AppendLine();
     }
 
-    private static void AppendFileHeader(StringBuilder builder, string relativePath, SnapshotChangeKind changeKind) {
+    private static void AppendFileHeader(TextWriter builder, string relativePath, SnapshotChangeKind changeKind) {
         builder.AppendLine($"### File: {MarkdownFormatting.NormalizePath(relativePath)}");
         builder.AppendLine();
         builder.AppendLine($"- ChangeKind: {changeKind}");
     }
 
-    private static void AppendDeletedFiles(StringBuilder builder, SnapshotDiffResult diff) {
+    private static void AppendDeletedFiles(TextWriter builder, SnapshotDiffResult diff) {
         var files = diff.ChangedFiles.Where(file => file.ChangeKind == SnapshotChangeKind.Deleted)
             .OrderBy(file => file.ProjectName, StringComparer.OrdinalIgnoreCase)
             .ThenBy(file => file.RelativePath, StringComparer.OrdinalIgnoreCase)
@@ -165,7 +166,7 @@ internal static class SnapshotChangedContentBuilder {
         return CodeAtlasSnapshotComparer.BuildFileKey(projectName, relativePath);
     }
 
-    private static void AppendSeparator(StringBuilder builder) {
+    private static void AppendSeparator(TextWriter builder) {
         builder.AppendLine();
         builder.AppendLine("---");
         builder.AppendLine();
