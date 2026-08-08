@@ -154,6 +154,8 @@ Each exporter follows the **single responsibility principle**.
 -   .NET 8
 -   .NET Framework 4.8
 
+.NET Framework 4.8は、SDK形式と従来形式のC#プロジェクトを解析できます。従来形式のプロジェクトでは、Visual StudioまたはBuild Toolsと、対象バージョンの.NET Framework Developer Packが必要です。
+
 ------------------------------------------------------------------------
 
 # Installation

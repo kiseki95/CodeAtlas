@@ -111,6 +111,10 @@
                     <InputCheckbox @bind-Value="_model.MaskSecrets" disabled="@_isRunning" />
                     <span><strong>機密情報をマスク</strong><small>既知の秘密情報パターンを隠します</small></span>
                 </label>
+                <label class="check-card">
+                    <InputCheckbox @bind-Value="_model.EnableTokenCompression" disabled="@_isRunning" />
+                    <span><strong>Markdownをトークン圧縮</strong><small>有効時は圧縮版だけを出力します</small></span>
+                </label>
 
                 <label for="chunk">最大チャンク文字数</label>
                 <InputNumber id="chunk" @bind-Value="_model.MaxCharsPerChunk" disabled="@_isRunning" min="1" max="1000000" />
@@ -218,6 +222,7 @@
         _model.OutputDirectory = saved.OutputDirectory;
         _model.UseGitIgnore = saved.UseGitIgnore;
         _model.MaskSecrets = saved.MaskSecrets;
+        _model.EnableTokenCompression = saved.EnableTokenCompression;
         _model.MaxCharsPerChunk = saved.MaxCharsPerChunk > 0 ? saved.MaxCharsPerChunk : 120_000;
         _model.ZipOutputMode = Enum.IsDefined(typeof(ZipOutputMode), saved.ZipOutputMode)
             ? (ZipOutputMode)saved.ZipOutputMode
@@ -292,6 +297,7 @@
                     ? _projects.Where(project => project.Selected && project.Exists).Select(project => project.ProjectPath).ToArray()
                     : Array.Empty<string>(),
                 IncludeReferencedProjects = _model.IncludeReferencedProjects,
+                EnableTokenCompression = _model.EnableTokenCompression,
                 SnapshotDiffMode = diffMode,
                 IncludeChangedFileContent = true,
                 IncludeDeletedFileEntries = true,
@@ -344,6 +350,7 @@
         OutputDirectory = _model.OutputDirectory,
         UseGitIgnore = _model.UseGitIgnore,
         MaskSecrets = _model.MaskSecrets,
+        EnableTokenCompression = _model.EnableTokenCompression,
         MaxCharsPerChunk = _model.MaxCharsPerChunk,
         ZipOutputMode = (int)_model.ZipOutputMode
     });
@@ -436,6 +443,7 @@
         public string AdditionalReviewRequirements { get; set; } = "";
         public bool UseGitIgnore { get; set; } = true;
         public bool MaskSecrets { get; set; } = true;
+        public bool EnableTokenCompression { get; set; } = true;
         public int MaxCharsPerChunk { get; set; } = 120_000;
         public ZipOutputMode ZipOutputMode { get; set; }
         public ProjectExportScope ProjectExportScope { get; set; } = ProjectExportScope.LoadedProjectsOnly;

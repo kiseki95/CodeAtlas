@@ -7,7 +7,7 @@ internal static class AnalyzerRunResultFactory {
         return new AnalyzerRunResult {
             SolutionPath = solutionPath,
             OutputDirectory = directories.Root,
-            MarkdownDirectory = directories.Markdown,
+            MarkdownDirectory = compression.IsCompressed ? directories.Compressed : directories.Markdown,
             ArchivesDirectory = directories.Archives,
             MetadataDirectory = directories.Metadata,
             DiffReviewDirectory = directories.DiffReview,
@@ -16,8 +16,7 @@ internal static class AnalyzerRunResultFactory {
             OutputFileCount = compression.ArchiveFilePaths.Count +
                 exportedMetadataPaths.Count,
             ZipArchivePath = zipArchivePath,
-            ExportedMarkdownPaths =
-                outputPreparation.ExportedMarkdownPaths,
+            ExportedMarkdownPaths = compression.IsCompressed ? Array.Empty<string>() : outputPreparation.ExportedMarkdownPaths,
             ExportedMetadataPaths = exportedMetadataPaths,
             ExportedCompressedPaths =
                 compression.GeneratedArtifactPaths,

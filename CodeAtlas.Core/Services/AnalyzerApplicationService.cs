@@ -33,11 +33,16 @@ public sealed class AnalyzerApplicationService {
 
         var generatedContentPaths = outputPreparation.ExportedMarkdownPaths.Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
 
-        progress?.Report("LLM 出力をトークン圧縮しています...", 94);
+        progress?.Report(request.EnableTokenCompression ? "LLM 出力をトークン圧縮しています..." : "出力ファイルを確定しています...", 94);
 
         var compression = await _compressionCoordinator.CompressAsync(generatedContentPaths, directories.Root, request, cancellationToken);
 
         CompressionResultLogger.Log(logger, compression, directories.Compressed);
+
+        if (compression.IsCompressed) {
+            GeneratedFileCleaner.DeleteDirectory(directories.Markdown);
+            GeneratedFileCleaner.DeleteDirectory(directories.DiffReview);
+        }
 
         var filesToArchive = compression.ArchiveFilePaths
             .Concat(outputPreparation.ExportedMetadataPaths)

@@ -36,6 +36,7 @@ public sealed class UserPreferences {
     public string OutputDirectory { get; set; } = "";
     public bool UseGitIgnore { get; set; } = true;
     public bool MaskSecrets { get; set; } = true;
+    public bool EnableTokenCompression { get; set; } = true;
     public int MaxCharsPerChunk { get; set; } = 120_000;
     public int ZipOutputMode { get; set; }
 }

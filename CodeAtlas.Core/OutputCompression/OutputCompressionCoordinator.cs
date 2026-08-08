@@ -28,13 +28,12 @@ internal sealed class OutputCompressionCoordinator {
 
     public async Task<OutputCompressionResult> CompressAsync(IReadOnlyCollection<string> generatedFilePaths, string outputRootDirectory, AnalyzerRunRequest request, CancellationToken cancellationToken = default) {
         var sourcePaths = CompressionInputBuilder.SelectSourcePaths(generatedFilePaths);
+        var compressedDirectory = OutputLayout.GetCompressedDirectory(outputRootDirectory);
 
         if (!request.EnableTokenCompression) {
+            CompressionDirectoryCleaner.Delete(compressedDirectory);
             return OutputCompressionResultFactory.PassThrough(isEnabled: false, sourcePaths);
         }
-
-        var compressedDirectory =
-            OutputLayout.GetCompressedDirectory(outputRootDirectory);
 
         try {
             CompressionDirectoryCleaner.Delete(compressedDirectory);
