@@ -12,6 +12,10 @@ public sealed class AnalyzerRunResult {
 
     public int ProjectCount { get; set; }
     public int OutputFileCount { get; set; }
+    public int CachedFileCount { get; set; }
+    public int AnalyzedFileCount { get; set; }
+    public int AnalysisCacheWriteCount { get; set; }
+    public int AnalysisCacheErrorCount { get; set; }
 
     public string? ZipArchivePath { get; set; }
 

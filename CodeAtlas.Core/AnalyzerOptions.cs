@@ -7,6 +7,7 @@ internal sealed class AnalyzerOptions {
     public bool UseGitIgnore { get; set; } = true;
     public bool MaskSecrets { get; set; } = true;
     public bool IncludeFormDesignerFiles { get; set; }
+    public bool EnableAnalysisCache { get; set; } = true;
 
     public string? AdditionalReviewRequirements { get; set; }
 

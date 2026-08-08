@@ -6,7 +6,11 @@ using CodeAtlas.Core.Models;
 
 namespace CodeAtlas.Core.Analysis.Orchestration;
 
-internal sealed class DocumentAnalysisRunner(AnalyzerOptions options) {
+internal interface IDocumentAnalysisRunner {
+    CodeFileAnalysisResult Analyze(Document document, SyntaxNode root, SemanticModel semanticModel, string relativeFilePath);
+}
+
+internal sealed class DocumentAnalysisRunner(AnalyzerOptions options) : IDocumentAnalysisRunner {
     private readonly AnalyzerOptions _options = options;
 
     public CodeFileAnalysisResult Analyze(Document document, SyntaxNode root, SemanticModel semanticModel, string relativeFilePath) {

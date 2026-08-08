@@ -1,6 +1,7 @@
 ﻿using Microsoft.CodeAnalysis;
 using CodeAtlas.Core.Abstractions;
 using CodeAtlas.Core.Analysis.Builders;
+using CodeAtlas.Core.Analysis.Caching;
 using CodeAtlas.Core.Analysis.Orchestration;
 using CodeAtlas.Core.Infrastructure;
 using CodeAtlas.Core.Models;
@@ -14,7 +15,7 @@ internal sealed class RoslynCodeAtlas {
     private readonly ProjectAnalysisRunner _projectRunner;
     private readonly FileInclusionService _fileService;
 
-    public RoslynCodeAtlas(Solution solution, string solutionPath, AnalyzerOptions options) {
+    public RoslynCodeAtlas(Solution solution, string solutionPath, AnalyzerOptions options, FileAnalysisCache analysisCache) {
         _solution = solution;
         _solutionPath = solutionPath;
         var solutionDirectory = Path.GetDirectoryName(solutionPath) ?? throw new InvalidOperationException("ソリューションディレクトリを取得できない。");
@@ -23,7 +24,7 @@ internal sealed class RoslynCodeAtlas {
         var documentRunner = new DocumentAnalysisRunner(options);
         var projectAggregator = new ProjectAnalysisAggregator();
         _fileService = new FileInclusionService(solutionDirectory, options, gitIgnoreMatcher);
-        _projectRunner = new ProjectAnalysisRunner(solution, options, _fileService, documentRunner, projectAggregator);
+        _projectRunner = new ProjectAnalysisRunner(solution, options, _fileService, documentRunner, projectAggregator, analysisCache);
     }
 
     public async Task<SolutionAnalysisResult> AnalyzeAsync(IAnalysisProgress? progress = null, CancellationToken cancellationToken = default) {

@@ -1,5 +1,6 @@
 ﻿using Microsoft.CodeAnalysis;
 using CodeAtlas.Core.Analysis.Builders;
+using CodeAtlas.Core.Analysis.Caching;
 using CodeAtlas.Core.Infrastructure;
 using CodeAtlas.Core.Models;
 
@@ -8,16 +9,18 @@ namespace CodeAtlas.Core.Analysis.Orchestration;
 internal sealed class ProjectAnalysisRunner {
     private readonly Solution _solution;
     private readonly AnalyzerOptions _options;
-    private readonly DocumentAnalysisRunner _documentRunner;
+    private readonly IDocumentAnalysisRunner _documentRunner;
     private readonly ProjectAnalysisAggregator _projectAggregator;
     private readonly FileInclusionService _fileService;
+    private readonly FileAnalysisCache _analysisCache;
 
-    public ProjectAnalysisRunner(Solution solution, AnalyzerOptions options, FileInclusionService fileService, DocumentAnalysisRunner documentRunner, ProjectAnalysisAggregator projectAggregator) {
+    public ProjectAnalysisRunner(Solution solution, AnalyzerOptions options, FileInclusionService fileService, IDocumentAnalysisRunner documentRunner, ProjectAnalysisAggregator projectAggregator, FileAnalysisCache analysisCache) {
         _solution = solution;
         _options = options;
         _fileService = fileService;
         _documentRunner = documentRunner;
         _projectAggregator = projectAggregator;
+        _analysisCache = analysisCache;
     }
 
     public async Task<ProjectAnalysisResult?> AnalyzeAsync(Project project, CancellationToken cancellationToken = default) {
@@ -64,6 +67,14 @@ internal sealed class ProjectAnalysisRunner {
                 continue;
             }
 
+            var relativeFilePath = _fileService.GetRelativePath(filePath);
+            var cacheLookup = await _analysisCache.LookupAsync(projectResult.RelativeProjectPath, filePath, relativeFilePath, cancellationToken);
+
+            if (cacheLookup.Result is not null) {
+                _projectAggregator.AddCodeFile(projectResult, cacheLookup.Result);
+                continue;
+            }
+
             var syntaxRoot = await document.GetSyntaxRootAsync(cancellationToken);
             var semanticModel = await document.GetSemanticModelAsync(cancellationToken);
 
@@ -71,9 +82,10 @@ internal sealed class ProjectAnalysisRunner {
                 continue;
             }
 
-            var fileResult = _documentRunner.Analyze(document, syntaxRoot, semanticModel, _fileService.GetRelativePath(filePath));
+            var fileResult = _documentRunner.Analyze(document, syntaxRoot, semanticModel, relativeFilePath);
 
             _projectAggregator.AddCodeFile(projectResult, fileResult);
+            await _analysisCache.StoreAsync(cacheLookup, fileResult, cancellationToken);
         }
 
         foreach (var extraFile in _fileService.EnumerateProjectLocalFiles(projectPath)) {

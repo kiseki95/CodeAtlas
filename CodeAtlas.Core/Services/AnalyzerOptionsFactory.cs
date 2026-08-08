@@ -9,6 +9,7 @@ internal static class AnalyzerOptionsFactory {
         options.UseGitIgnore = request.UseGitIgnore;
         options.MaskSecrets = request.MaskSecrets;
         options.IncludeFormDesignerFiles = request.IncludeFormDesignerFiles;
+        options.EnableAnalysisCache = request.EnableAnalysisCache;
         options.MaxCharsPerChunk = request.MaxCharsPerChunk;
         options.AdditionalReviewRequirements = request.AdditionalReviewRequirements;
 

@@ -1,4 +1,5 @@
 using CodeAtlas.Core.Abstractions;
+using CodeAtlas.Core.Analysis.Caching;
 using CodeAtlas.Core.Export;
 using CodeAtlas.Core.Models;
 using CodeAtlas.Core.OutputCompression;
@@ -17,10 +18,14 @@ public sealed class AnalyzerApplicationService {
         var solutionPath = Path.GetFullPath(request.SolutionPath);
         var directories = AnalysisOutputDirectories.Create(request.OutputDirectory);
         var options = AnalyzerOptionsFactory.Create(request);
+        var cacheDirectory = FileAnalysisCache.GetDefaultDirectory(solutionPath);
+        var analysisCache = new FileAnalysisCache(cacheDirectory, options.MaxCharsPerChunk, options.EnableAnalysisCache, logger, solutionPath);
 
         LogRunConfiguration(logger, request, solutionPath, directories.Root);
 
-        var analysis = await _analysisService.AnalyzeAsync(solutionPath, options, logger, progress, cancellationToken);
+        var analysis = await _analysisService.AnalyzeAsync(solutionPath, options, analysisCache, logger, progress, cancellationToken);
+        var cacheStatistics = analysisCache.Statistics;
+        LogAnalysisCache(logger, analysisCache.IsEnabled, cacheStatistics);
 
         cancellationToken.ThrowIfCancellationRequested();
         progress?.Report("出力内容を準備しています...", 88);
@@ -68,7 +73,7 @@ public sealed class AnalyzerApplicationService {
         progress?.Report("完了", 100);
         logger?.Info("Done.");
 
-        return AnalyzerRunResultFactory.Create(solutionPath, directories, analysis, outputPreparation, compression, exportedMetadataPaths, zipArchivePath);
+        return AnalyzerRunResultFactory.Create(solutionPath, directories, analysis, outputPreparation, compression, exportedMetadataPaths, zipArchivePath, cacheStatistics);
     }
 
     private static void LogRunConfiguration(IAnalysisLogger? logger, AnalyzerRunRequest request, string solutionPath, string outputDirectory) {
@@ -77,9 +82,18 @@ public sealed class AnalyzerApplicationService {
         logger?.Info(request.SnapshotDiffMode == SnapshotDiffMode.None ? "OutputMode: Full" : $"OutputMode: SnapshotDiff ({request.SnapshotDiffMode})");
         logger?.Info(request.EnableTokenCompression ? "TokenCompression: Enabled" : "TokenCompression: Disabled");
         logger?.Info(request.IncludeFormDesignerFiles ? "FormDesignerFiles: Included" : "FormDesignerFiles: Excluded");
+        logger?.Info(request.EnableAnalysisCache ? "AnalysisCache: Enabled" : "AnalysisCache: Disabled");
 
         if (!string.IsNullOrWhiteSpace(request.AdditionalReviewRequirements)) {
             logger?.Info("追加レビュー要件が指定されています。");
+        }
+    }
+
+    private static void LogAnalysisCache(IAnalysisLogger? logger, bool enabled, AnalysisCacheStatistics statistics) {
+        if (enabled) {
+            logger?.Info($"Analysis cache: {statistics.HitCount} reused, {statistics.MissCount} analyzed, {statistics.WriteCount} updated, {statistics.ErrorCount} error(s)");
+        } else {
+            logger?.Info($"Analysis cache disabled: {statistics.MissCount} file(s) analyzed");
         }
     }
 }

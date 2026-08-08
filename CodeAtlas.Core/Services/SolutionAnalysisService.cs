@@ -1,12 +1,13 @@
 using CodeAtlas.Core.Abstractions;
 using CodeAtlas.Core.Analysis;
+using CodeAtlas.Core.Analysis.Caching;
 using CodeAtlas.Core.Models;
 using Microsoft.CodeAnalysis.MSBuild;
 
 namespace CodeAtlas.Core.Services;
 
 internal sealed class SolutionAnalysisService {
-    public async Task<SolutionAnalysisResult> AnalyzeAsync(string solutionPath, AnalyzerOptions options, IAnalysisLogger? logger, IAnalysisProgress? progress, CancellationToken cancellationToken) {
+    public async Task<SolutionAnalysisResult> AnalyzeAsync(string solutionPath, AnalyzerOptions options, FileAnalysisCache analysisCache, IAnalysisLogger? logger, IAnalysisProgress? progress, CancellationToken cancellationToken) {
         progress?.Report("MSBuild を初期化しています...", 5);
         MsBuildRegistration.RegisterOrThrow(logger);
 
@@ -17,7 +18,7 @@ internal sealed class SolutionAnalysisService {
         progress?.Report("ソリューションを読み込んでいます...", 15);
 
         var solution = await workspace.OpenSolutionAsync(solutionPath, cancellationToken: cancellationToken);
-        var analyzer = new RoslynCodeAtlas(solution, solutionPath, options);
+        var analyzer = new RoslynCodeAtlas(solution, solutionPath, options, analysisCache);
 
         logger?.Info("Analyzing...");
         progress?.Report("解析を開始しています...", 25);
