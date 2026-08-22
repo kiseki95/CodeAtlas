@@ -79,13 +79,14 @@ public sealed class ArtifactResultTests {
 
         logger.Clear();
         CompressionResultLogger.Log(logger, CreateCompressionResult(isCompressed: false), "compressed");
-        Assert.Equal(3, logger.Information.Count);
+        Assert.Equal(4, logger.Information.Count);
+        Assert.Contains(logger.Information, message => message.Contains("model=gpt-5.5", StringComparison.Ordinal));
         Assert.Contains(logger.Information, message => message.Contains("files=2", StringComparison.Ordinal));
         Assert.Contains(logger.Information, message => message.Contains("saved=40", StringComparison.Ordinal));
 
         logger.Clear();
         CompressionResultLogger.Log(logger, CreateCompressionResult(isCompressed: true), "圧縮Markdown");
-        Assert.Equal(4, logger.Information.Count);
+        Assert.Equal(5, logger.Information.Count);
         Assert.Contains("Token compression completed.", logger.Information);
         Assert.Contains("Compressed output: 圧縮Markdown", logger.Information);
 
@@ -93,13 +94,15 @@ public sealed class ArtifactResultTests {
         var failedWithStatistics = CreateCompressionResult(isCompressed: false, failureReason: "failure-with-statistics");
         CompressionResultLogger.Log(logger, failedWithStatistics, "compressed");
         Assert.Equal(2, logger.Warnings.Count);
-        Assert.Equal(2, logger.Information.Count);
+        Assert.Equal(3, logger.Information.Count);
     }
 
     private static OutputCompressionResult CreateCompressionResult(bool isCompressed, string? failureReason = null) => new() {
         IsEnabled = true,
         IsCompressed = isCompressed,
         FailureReason = failureReason,
+        TargetModel = "gpt-5.5",
+        TokenizerEncoding = "o200k_base",
         SourceFileCount = 2,
         CSharpBlockCount = 3,
         DependencyMapBlockCount = 1,

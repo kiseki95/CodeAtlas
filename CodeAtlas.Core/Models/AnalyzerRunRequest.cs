@@ -28,6 +28,7 @@ public sealed class AnalyzerRunRequest {
     public bool RequireBaselineSnapshot { get; set; } = true;
 
     public bool EnableTokenCompression { get; set; } = true;
+    public OpenAiTargetModel TargetModel { get; set; } = OpenAiTargetModel.Gpt55;
 
     public int CompressionMinimumOccurrenceCount { get; set; } = 3;
     public int CompressionMinimumEntryTokenSavings { get; set; } = 4;

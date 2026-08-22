@@ -42,6 +42,7 @@ public sealed class AnalyzerRunRequestValidatorTests {
             AssertInvalid(root, request => request.ProjectExportScope = ProjectExportScope.SelectedProjects);
             AssertInvalid(root, request => request.MaxCharsPerChunk = 0);
             AssertInvalid(root, request => request.OutputDetailMode = (MarkdownDetailMode)999);
+            AssertInvalid(root, request => request.TargetModel = (OpenAiTargetModel)999);
             AssertInvalid(root, request => request.ReviewFullSourceRiskThreshold = -1);
             AssertInvalid(root, request => request.SnapshotDiffMode = SnapshotDiffMode.AgainstSpecifiedSnapshot);
             AssertInvalid(root, request => {

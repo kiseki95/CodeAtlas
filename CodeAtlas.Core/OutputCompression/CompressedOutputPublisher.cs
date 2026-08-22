@@ -5,7 +5,7 @@ using TokenAwareDictionaryCompression.Results;
 namespace CodeAtlas.Core.OutputCompression;
 
 internal sealed class CompressedOutputPublisher {
-    public async Task<IReadOnlyList<string>> PublishAsync(CompressionOutputInput input, CompressionResult compressionResult, string compressedDirectory, CancellationToken cancellationToken) {
+    public async Task<IReadOnlyList<string>> PublishAsync(CompressionOutputInput input, CompressionResult compressionResult, OpenAiTokenizationProfile profile, string compressedDirectory, CancellationToken cancellationToken) {
         Directory.CreateDirectory(compressedDirectory);
 
         var compressedByDocumentId = compressionResult.Documents
@@ -31,7 +31,7 @@ internal sealed class CompressedOutputPublisher {
             manifestFiles.Add(CreateManifestFile(sourceFile, compressedDirectory, destinationPath));
         }
 
-        var manifest = CreateManifest(input, compressionResult, compressedFilePaths.Count, manifestFiles);
+        var manifest = CreateManifest(input, compressionResult, profile, compressedFilePaths.Count, manifestFiles);
         var readmePath = await CompressionArtifactWriter.WriteReadmeAsync(compressedDirectory, manifest, cancellationToken);
         var dictionaryPath = await CompressionArtifactWriter.WriteDictionaryAsync(compressedDirectory, compressionResult.Plan, cancellationToken);
         var manifestPath = await CompressionArtifactWriter.WriteManifestAsync(compressedDirectory, manifest, cancellationToken);
@@ -53,11 +53,13 @@ internal sealed class CompressedOutputPublisher {
         };
     }
 
-    private static OutputCompressionManifest CreateManifest(CompressionOutputInput input, CompressionResult compressionResult, int compressedFileCount, List<OutputCompressionManifestFile> files) {
+    private static OutputCompressionManifest CreateManifest(CompressionOutputInput input, CompressionResult compressionResult, OpenAiTokenizationProfile profile, int compressedFileCount, List<OutputCompressionManifestFile> files) {
         var statistics = compressionResult.Statistics;
 
         return new OutputCompressionManifest {
             GeneratedAt = DateTimeOffset.Now,
+            TargetModel = profile.ModelId,
+            TokenizerEncoding = profile.EncodingName,
             IsCompressed = true,
             SourceFileCount = input.SourceFiles.Count,
             CompressedFileCount = compressedFileCount,

@@ -10,29 +10,32 @@ namespace CodeAtlas.Core.OutputCompression;
 internal sealed class OutputCompressionCoordinator {
     private readonly CompressionInputBuilder _inputBuilder;
     private readonly DictionaryCompressor _compressor;
-    private readonly ITokenCounter _tokenCounter;
+    private readonly Func<OpenAiTokenizationProfile, ITokenCounter> _tokenCounterFactory;
     private readonly CompressedOutputPublisher _publisher;
 
     public OutputCompressionCoordinator()
-        : this(new CSharpCompressionCandidateProvider(), new DictionaryCompressor(), new ApproximateTokenCounter()) {
+        : this(new CSharpCompressionCandidateProvider(), new DictionaryCompressor(), profile => new OpenAiTokenCounter(profile)) {
     }
 
-    internal OutputCompressionCoordinator(CSharpCompressionCandidateProvider candidateProvider, DictionaryCompressor compressor, ITokenCounter tokenCounter) {
+    internal OutputCompressionCoordinator(CSharpCompressionCandidateProvider candidateProvider, DictionaryCompressor compressor, ITokenCounter tokenCounter)
+        : this(candidateProvider, compressor, _ => tokenCounter ?? throw new ArgumentNullException(nameof(tokenCounter))) {
+    }
+
+    internal OutputCompressionCoordinator(CSharpCompressionCandidateProvider candidateProvider, DictionaryCompressor compressor, Func<OpenAiTokenizationProfile, ITokenCounter> tokenCounterFactory) {
         _inputBuilder = new CompressionInputBuilder(candidateProvider ?? throw new ArgumentNullException(nameof(candidateProvider)));
-        _compressor = compressor ??
-            throw new ArgumentNullException(nameof(compressor));
-        _tokenCounter = tokenCounter ??
-            throw new ArgumentNullException(nameof(tokenCounter));
+        _compressor = compressor ?? throw new ArgumentNullException(nameof(compressor));
+        _tokenCounterFactory = tokenCounterFactory ?? throw new ArgumentNullException(nameof(tokenCounterFactory));
         _publisher = new CompressedOutputPublisher();
     }
 
     public async Task<OutputCompressionResult> CompressAsync(IReadOnlyCollection<string> generatedFilePaths, string outputRootDirectory, AnalyzerRunRequest request, CancellationToken cancellationToken = default) {
         var sourcePaths = CompressionInputBuilder.SelectSourcePaths(generatedFilePaths);
         var compressedDirectory = OutputLayout.GetCompressedDirectory(outputRootDirectory);
+        var tokenizationProfile = OpenAiTokenizationProfile.Resolve(request.TargetModel);
 
         if (!request.EnableTokenCompression) {
             CompressionDirectoryCleaner.TryDelete(compressedDirectory);
-            return OutputCompressionResultFactory.PassThrough(isEnabled: false, sourcePaths);
+            return OutputCompressionResultFactory.PassThrough(isEnabled: false, sourcePaths, tokenizationProfile);
         }
 
         try {
@@ -40,29 +43,30 @@ internal sealed class OutputCompressionCoordinator {
 
             if (input.Documents.Count == 0) {
                 CompressionDirectoryCleaner.TryDelete(compressedDirectory);
-                return OutputCompressionResultFactory.PassThrough(isEnabled: true, sourcePaths, input.SourceFiles.Count);
+                return OutputCompressionResultFactory.PassThrough(isEnabled: true, sourcePaths, tokenizationProfile, input.SourceFiles.Count);
             }
 
             // Compress performs planning and threshold evaluation internally.
             // Calling Analyze first would repeat the same expensive work.
-            var compressionResult = _compressor.Compress(input.Documents, input.Candidates, _tokenCounter, CreateCompressionOptions(request));
+            var tokenCounter = _tokenCounterFactory(tokenizationProfile);
+            var compressionResult = _compressor.Compress(input.Documents, input.Candidates, tokenCounter, CreateCompressionOptions(request));
 
             if (!compressionResult.IsCompressed) {
                 CompressionDirectoryCleaner.TryDelete(compressedDirectory);
-                return OutputCompressionResultFactory.NotCompressed(input, sourcePaths, compressionResult.Statistics);
+                return OutputCompressionResultFactory.NotCompressed(input, sourcePaths, compressionResult.Statistics, tokenizationProfile);
             }
 
             var outputInput = CompressionOutputInput.Create(input);
             input = null!;
             using var staging = GeneratedOutputStaging.Create(compressedDirectory);
-            var stagingArtifactPaths = await _publisher.PublishAsync(outputInput, compressionResult, staging.DirectoryPath, cancellationToken);
+            var stagingArtifactPaths = await _publisher.PublishAsync(outputInput, compressionResult, tokenizationProfile, staging.DirectoryPath, cancellationToken);
             var artifactPaths = staging.Publish(stagingArtifactPaths);
 
-            return OutputCompressionResultFactory.Compressed(outputInput, artifactPaths, compressionResult.Statistics, compressionResult.Plan.Entries.Count);
+            return OutputCompressionResultFactory.Compressed(outputInput, artifactPaths, compressionResult.Statistics, compressionResult.Plan.Entries.Count, tokenizationProfile);
         } catch (OperationCanceledException) {
             throw;
         } catch (Exception ex) {
-            return OutputCompressionResultFactory.Failure(sourcePaths, ex);
+            return OutputCompressionResultFactory.Failure(sourcePaths, ex, tokenizationProfile);
         }
     }
 

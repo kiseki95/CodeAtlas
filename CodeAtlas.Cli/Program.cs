@@ -3,7 +3,7 @@ using CodeAtlas.Core.Models;
 using CodeAtlas.Core.Services;
 
 if (args.Length == 0) {
-    Console.Error.WriteLine("使い方: CodeAtlas.Cli <solution-file> [output-dir] [review-requirements-file] [auto|full|diff] [full|review]");
+    Console.Error.WriteLine("使い方: CodeAtlas.Cli <solution-file> [output-dir] [review-requirements-file] [auto|full|diff] [full|review] [gpt-5.4|gpt-5.5]");
     return 1;
 }
 
@@ -15,6 +15,7 @@ var additionalReviewRequirements = args.Length >= 3 && !string.IsNullOrWhiteSpac
 
 var modeText = args.Length >= 4 ? args[3] : "auto";
 var detailText = args.Length >= 5 ? args[4] : "full";
+var targetModelText = args.Length >= 6 ? args[5] : "gpt-5.5";
 
 var latestSnapshotPath = CodeAtlas.Core.Export.OutputLayout.ResolveLatestSnapshotPath(Path.GetFullPath(outputDirectory));
 
@@ -31,11 +32,18 @@ var outputDetailMode = detailText.ToLowerInvariant() switch {
     _ => throw new InvalidOperationException("出力詳細度は full / review のいずれかを指定してください。")
 };
 
+var targetModel = targetModelText.ToLowerInvariant() switch {
+    "gpt-5.4" or "5.4" => OpenAiTargetModel.Gpt54,
+    "gpt-5.5" or "5.5" => OpenAiTargetModel.Gpt55,
+    _ => throw new InvalidOperationException("AI対象モデルは gpt-5.4 / gpt-5.5 のいずれかを指定してください。")
+};
+
 var request = new AnalyzerRunRequest {
     SolutionPath = solutionPath,
     OutputDirectory = outputDirectory,
     AdditionalReviewRequirements = additionalReviewRequirements,
     OutputDetailMode = outputDetailMode,
+    TargetModel = targetModel,
     SnapshotDiffMode = snapshotDiffMode,
     IncludeChangedFileContent = true,
     IncludeDeletedFileEntries = true,

@@ -35,6 +35,10 @@ internal static class AnalyzerRunRequestValidator {
             throw new InvalidOperationException("Markdown出力詳細度が不正です。");
         }
 
+        if (!Enum.IsDefined(request.TargetModel)) {
+            throw new InvalidOperationException("AI対象モデルが不正です。");
+        }
+
         if (request.ReviewFullSourceRiskThreshold < 0) {
             throw new InvalidOperationException("レビュー最適化の全文出力リスク閾値は 0 以上で指定してください。");
         }

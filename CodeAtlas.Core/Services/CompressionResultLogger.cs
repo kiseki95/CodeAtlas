@@ -32,6 +32,7 @@ internal static class CompressionResultLogger {
     }
 
     private static void LogAnalysis(IAnalysisLogger? logger, OutputCompressionResult result) {
+        logger?.Info($"Tokenizer: model={result.TargetModel}, encoding={result.TokenizerEncoding}, count=exact BPE");
         logger?.Info(
             "Compression analysis: " +
             $"files={result.SourceFileCount}, " +
@@ -41,7 +42,7 @@ internal static class CompressionResultLogger {
             $"diagnostics={result.DiagnosticCount}, " +
             $"dictionary={result.DictionaryEntryCount}");
         logger?.Info(
-            "Compression estimate: " +
+            "Compression tokens: " +
             $"original={result.OriginalTokenCount}, " +
             $"compressed={result.CompressedTokenCount}, " +
             $"dictionary={result.DictionaryTokenCount}, " +

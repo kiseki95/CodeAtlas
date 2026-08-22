@@ -4,6 +4,8 @@ internal sealed class OutputCompressionResult {
     public bool IsEnabled { get; init; }
     public bool IsCompressed { get; init; }
     public string? FailureReason { get; init; }
+    public string TargetModel { get; init; } = "";
+    public string TokenizerEncoding { get; init; } = "";
 
     public IReadOnlyList<string> ArchiveFilePaths { get; init; } =
         Array.Empty<string>();

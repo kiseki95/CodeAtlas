@@ -29,6 +29,8 @@ public sealed class AnalyzerRunResult {
         Array.Empty<string>();
 
     public bool IsTokenCompressed { get; set; }
+    public string TargetModel { get; set; } = "";
+    public string TokenizerEncoding { get; set; } = "";
     public int CompressionOriginalTokenCount { get; set; }
     public int CompressionCompressedTokenCount { get; set; }
     public int CompressionSavedTokenCount { get; set; }

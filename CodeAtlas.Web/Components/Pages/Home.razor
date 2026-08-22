@@ -14,8 +14,8 @@
 
 <div class="atlas-page">
 <header class="hero">
-    <div class="brand-mark">CA</div>
-    <div>
+    <div class="brand-mark"><img src="favicon.png?v=2" alt="" /></div>
+    <div class="brand-copy">
         <p class="eyebrow">LOCAL CODE INTELLIGENCE</p>
         <h1>CodeAtlas</h1>
         <p class="hero-copy">.NET ソリューションを読み解き、AI レビュー用の構造化パッケージを生成します。</p>
@@ -148,6 +148,14 @@
                 </div>
 
                 <div class="field-grid">
+                    <div class="field-wide">
+                        <label for="targetModel">AI対象モデル</label>
+                        <InputSelect id="targetModel" @bind-Value="_model.TargetModel" disabled="@(_isRunning || !_model.EnableTokenCompression)">
+                            <option value="@OpenAiTargetModel.Gpt55">GPT-5.5（推奨）</option>
+                            <option value="@OpenAiTargetModel.Gpt54">GPT-5.4</option>
+                        </InputSelect>
+                        <small class="field-help">選択したモデルのBPEトークナイザーで、圧縮効果を正確に計算します。</small>
+                    </div>
                     <div class="field-wide">
                         <label for="detailMode">出力詳細度</label>
                         <InputSelect id="detailMode" @bind-Value="_model.OutputDetailMode" disabled="@_isRunning">

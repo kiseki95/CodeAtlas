@@ -11,6 +11,7 @@ internal static class AnalysisFormMapper {
         destination.MaskSecrets = source.MaskSecrets;
         destination.IncludeFormDesignerFiles = source.IncludeFormDesignerFiles;
         destination.EnableTokenCompression = source.EnableTokenCompression;
+        destination.TargetModel = Enum.IsDefined(typeof(OpenAiTargetModel), source.TargetModel) ? (OpenAiTargetModel)source.TargetModel : OpenAiTargetModel.Gpt55;
         destination.OutputDetailMode = Enum.IsDefined(typeof(MarkdownDetailMode), source.OutputDetailMode) ? (MarkdownDetailMode)source.OutputDetailMode : MarkdownDetailMode.ReviewOptimized;
         destination.MaxCharsPerChunk = source.MaxCharsPerChunk > 0 ? source.MaxCharsPerChunk : 120_000;
         destination.ZipOutputMode = Enum.IsDefined(typeof(ZipOutputMode), source.ZipOutputMode) ? (ZipOutputMode)source.ZipOutputMode : ZipOutputMode.None;
@@ -24,6 +25,7 @@ internal static class AnalysisFormMapper {
         MaskSecrets = source.MaskSecrets,
         IncludeFormDesignerFiles = source.IncludeFormDesignerFiles,
         EnableTokenCompression = source.EnableTokenCompression,
+        TargetModel = (int)source.TargetModel,
         OutputDetailMode = (int)source.OutputDetailMode,
         MaxCharsPerChunk = source.MaxCharsPerChunk,
         ZipOutputMode = (int)source.ZipOutputMode

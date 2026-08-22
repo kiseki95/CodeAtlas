@@ -17,16 +17,19 @@ internal static class CompressionArtifactWriter {
         builder.AppendLine("C# fenced code blocks and the Namespace/Class dependency-map sections may contain aliases defined in `00_compression-dictionary.txt`.");
         builder.AppendLine("Interpret each alias token as the exact original value after the tab character.");
         builder.AppendLine("Other Markdown content is copied without token-dictionary replacement.");
+        builder.AppendLine("Token counts are exact BPE counts for compressible regions and dictionary entries; unchanged Markdown outside those regions is excluded.");
         builder.AppendLine();
         builder.AppendLine("## Statistics");
         builder.AppendLine();
+        builder.AppendLine($"- Target model: {manifest.TargetModel}");
+        builder.AppendLine($"- Tokenizer: {manifest.TokenizerEncoding} ({manifest.TokenCountMethod})");
         builder.AppendLine($"- C# blocks: {manifest.CSharpBlockCount}");
         builder.AppendLine($"- Dependency-map sections: {manifest.DependencyMapBlockCount}");
         builder.AppendLine($"- Dictionary entries: {manifest.DictionaryEntryCount}");
-        builder.AppendLine($"- Estimated original tokens: {manifest.OriginalTokenCount}");
-        builder.AppendLine($"- Estimated compressed tokens: {manifest.CompressedTokenCount}");
-        builder.AppendLine($"- Estimated saved tokens: {manifest.SavedTokenCount}");
-        builder.AppendLine($"- Estimated savings ratio: {manifest.SavingsRatio:P2}");
+        builder.AppendLine($"- Original tokens: {manifest.OriginalTokenCount}");
+        builder.AppendLine($"- Compressed tokens: {manifest.CompressedTokenCount}");
+        builder.AppendLine($"- Saved tokens: {manifest.SavedTokenCount}");
+        builder.AppendLine($"- Savings ratio: {manifest.SavingsRatio:P2}");
 
         var path = Path.Combine(compressedDirectory, "00_README_TOKEN_COMPRESSION.md");
 

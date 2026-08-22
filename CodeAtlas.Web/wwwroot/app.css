@@ -52,17 +52,24 @@ button {
 }
 
 .brand-mark {
-    display: grid;
-    place-items: center;
+    display: block;
     flex: 0 0 66px;
+    width: 66px;
     height: 66px;
-    border: 1px solid rgba(255,255,255,.24);
     border-radius: 18px;
-    background: linear-gradient(145deg, #7b88ff, #4755dc);
     box-shadow: 0 14px 36px rgba(3, 10, 28, .32);
-    font-weight: 800;
-    letter-spacing: -.04em;
-    font-size: 24px;
+    overflow: hidden;
+}
+
+.brand-mark img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+}
+
+.brand-copy {
+    min-width: 0;
 }
 
 .hero h1 {
@@ -87,6 +94,8 @@ button {
 }
 
 .hero-actions {
+    flex: 0 0 auto;
+    min-width: max-content;
     margin-left: auto;
     align-self: stretch;
     display: flex;
@@ -106,6 +115,7 @@ button {
     color: #dce5f7;
     background: rgba(255,255,255,.06);
     font-size: 11px;
+    white-space: nowrap;
 }
 
     .local-badge span {
@@ -123,6 +133,7 @@ button {
     color: #cbd5e8;
     font-size: 10px;
     font-weight: 750;
+    white-space: nowrap;
 }
 
 .theme-options {
@@ -142,6 +153,7 @@ button {
         background: transparent;
         font-size: 10px;
         font-weight: 750;
+        white-space: nowrap;
         transition: color .15s ease, background .15s ease, box-shadow .15s ease;
     }
 
@@ -985,14 +997,15 @@ input[type="checkbox"] {
 @media (max-width: 600px) {
     .hero {
         align-items: flex-start;
+        gap: 16px;
         padding: 24px 18px;
     }
 
     .brand-mark {
         flex-basis: 48px;
+        width: 48px;
         height: 48px;
         border-radius: 13px;
-        font-size: 17px;
     }
 
     .hero-copy {
@@ -1055,6 +1068,46 @@ input[type="checkbox"] {
 
     .notice, .result-panel, .log-panel {
         margin-inline: 12px;
+    }
+}
+
+@media (max-width: 420px) {
+    .hero {
+        min-height: auto;
+        display: grid;
+        grid-template-columns: 44px minmax(0, 1fr);
+        column-gap: 14px;
+        row-gap: 12px;
+        padding: 20px 14px;
+    }
+
+    .brand-mark {
+        grid-column: 1;
+        grid-row: 1;
+        width: 44px;
+        height: 44px;
+        flex-basis: 44px;
+        border-radius: 12px;
+    }
+
+    .brand-copy {
+        grid-column: 2;
+        grid-row: 1;
+    }
+
+    .hero-actions {
+        grid-column: 2;
+        grid-row: 2;
+        width: max-content;
+        margin-left: 0;
+        align-self: start;
+        align-items: center;
+        justify-content: flex-start;
+        flex-direction: row;
+    }
+
+    .hero h1 {
+        font-size: 27px;
     }
 }
 

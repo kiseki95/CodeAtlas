@@ -18,6 +18,7 @@ internal static class AnalysisRunRequestFactory {
         SelectedProjectPaths = SelectProjectPaths(model.ProjectExportScope, projects),
         IncludeReferencedProjects = model.IncludeReferencedProjects,
         EnableTokenCompression = model.EnableTokenCompression,
+        TargetModel = model.TargetModel,
         SnapshotDiffMode = snapshotDiffMode,
         IncludeChangedFileContent = true,
         IncludeDeletedFileEntries = true,

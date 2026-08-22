@@ -26,6 +26,8 @@ internal static class AnalyzerRunResultFactory {
             ExportedCompressedPaths =
                 compression.GeneratedArtifactPaths,
             IsTokenCompressed = compression.IsCompressed,
+            TargetModel = compression.TargetModel,
+            TokenizerEncoding = compression.TokenizerEncoding,
             CompressionOriginalTokenCount =
                 compression.OriginalTokenCount,
             CompressionCompressedTokenCount =

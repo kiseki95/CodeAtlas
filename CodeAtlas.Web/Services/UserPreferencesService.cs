@@ -46,6 +46,7 @@ public sealed class UserPreferences {
     public bool MaskSecrets { get; set; } = true;
     public bool IncludeFormDesignerFiles { get; set; }
     public bool EnableTokenCompression { get; set; } = true;
+    public int TargetModel { get; set; } = (int)OpenAiTargetModel.Gpt55;
     public int OutputDetailMode { get; set; } = (int)MarkdownDetailMode.ReviewOptimized;
     public int MaxCharsPerChunk { get; set; } = 120_000;
     public int ZipOutputMode { get; set; }

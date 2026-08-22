@@ -7,8 +7,10 @@ using CodeAtlas.Core.OutputCompression;
 namespace CodeAtlas.Core.Tests;
 
 public sealed class OutputCompressionIntegrationTests {
-    [Fact]
-    public async Task CompressAsync_PublishesCompleteCompressedPackageThroughStaging() {
+    [Theory]
+    [InlineData(OpenAiTargetModel.Gpt54, "gpt-5.4")]
+    [InlineData(OpenAiTargetModel.Gpt55, "gpt-5.5")]
+    public async Task CompressAsync_PublishesCompleteCompressedPackageThroughStaging(OpenAiTargetModel targetModel, string modelId) {
         var root = Path.Combine(Path.GetTempPath(), "CodeAtlas.Tests", Guid.NewGuid().ToString("N"));
         var markdownDirectory = OutputLayout.GetMarkdownDirectory(root);
         Directory.CreateDirectory(markdownDirectory);
@@ -17,6 +19,7 @@ public sealed class OutputCompressionIntegrationTests {
         await File.WriteAllTextAsync(sourcePath, $"# Compression integration{Environment.NewLine}```csharp{Environment.NewLine}{repeatedSource}{Environment.NewLine}```{Environment.NewLine}unchanged-tail", new UTF8Encoding(false));
         var request = new AnalyzerRunRequest {
             EnableTokenCompression = true,
+            TargetModel = targetModel,
             CompressionMinimumOccurrenceCount = 2,
             CompressionMinimumEntryTokenSavings = 1,
             CompressionMinimumTotalTokenSavings = 1,
@@ -37,12 +40,20 @@ public sealed class OutputCompressionIntegrationTests {
             Assert.False((await File.ReadAllBytesAsync(compressedMarkdownPath)).Take(3).SequenceEqual(new byte[] { 0xEF, 0xBB, 0xBF }));
             var manifestPath = result.GeneratedArtifactPaths.Single(path => Path.GetFileName(path) == "compression-manifest.json");
             using var manifest = JsonDocument.Parse(await File.ReadAllTextAsync(manifestPath));
-            Assert.Equal(2, manifest.RootElement.GetProperty("SchemaVersion").GetInt32());
+            Assert.Equal(3, manifest.RootElement.GetProperty("SchemaVersion").GetInt32());
+            Assert.Equal(modelId, manifest.RootElement.GetProperty("TargetModel").GetString());
+            Assert.Equal("o200k_base", manifest.RootElement.GetProperty("TokenizerEncoding").GetString());
+            Assert.Equal("BPE", manifest.RootElement.GetProperty("TokenCountMethod").GetString());
+            Assert.Equal("CompressibleRegionsAndDictionary", manifest.RootElement.GetProperty("TokenCountScope").GetString());
             Assert.True(manifest.RootElement.GetProperty("IsCompressed").GetBoolean());
             Assert.Equal(1, manifest.RootElement.GetProperty("SourceFileCount").GetInt32());
             Assert.Equal(result.DictionaryEntryCount, manifest.RootElement.GetProperty("DictionaryEntryCount").GetInt32());
             Assert.Equal(1, manifest.RootElement.GetProperty("Files").GetArrayLength());
             Assert.Equal($"{OutputLayout.MarkdownDirectoryName}/sample.md", manifest.RootElement.GetProperty("Files")[0].GetProperty("SourcePath").GetString());
+            var readmePath = result.GeneratedArtifactPaths.Single(path => Path.GetFileName(path) == "00_README_TOKEN_COMPRESSION.md");
+            var readme = await File.ReadAllTextAsync(readmePath);
+            Assert.Contains($"Target model: {modelId}", readme, StringComparison.Ordinal);
+            Assert.Contains("Tokenizer: o200k_base (BPE)", readme, StringComparison.Ordinal);
             Assert.Empty(Directory.EnumerateDirectories(root, $".{OutputLayout.CompressedDirectoryName}.*-*", SearchOption.TopDirectoryOnly));
         } finally {
             if (Directory.Exists(root)) {
@@ -102,6 +113,7 @@ public sealed class OutputCompressionIntegrationTests {
             var sourcePath = CreateMarkdown(root, "threshold.md", $"```csharp{Environment.NewLine}{repeatedSource}{Environment.NewLine}```");
             var request = new AnalyzerRunRequest {
                 EnableTokenCompression = true,
+                TargetModel = OpenAiTargetModel.Gpt54,
                 CompressionMinimumOccurrenceCount = 2,
                 CompressionMinimumEntryTokenSavings = 1,
                 CompressionMinimumTotalTokenSavings = int.MaxValue,
@@ -113,6 +125,8 @@ public sealed class OutputCompressionIntegrationTests {
             Assert.True(result.IsEnabled);
             Assert.False(result.IsCompressed);
             Assert.True(result.CandidateCount > 0);
+            Assert.Equal("gpt-5.4", result.TargetModel);
+            Assert.Equal("o200k_base", result.TokenizerEncoding);
             Assert.Equal(sourcePath, Assert.Single(result.ArchiveFilePaths));
             Assert.Empty(result.GeneratedArtifactPaths);
             Assert.False(Directory.Exists(OutputLayout.GetCompressedDirectory(root)));

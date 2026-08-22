@@ -1,8 +1,12 @@
 namespace CodeAtlas.Core.OutputCompression;
 
 internal sealed class OutputCompressionManifest {
-    public int SchemaVersion { get; set; } = 2;
+    public int SchemaVersion { get; set; } = 3;
     public DateTimeOffset GeneratedAt { get; set; }
+    public string TargetModel { get; set; } = "";
+    public string TokenizerEncoding { get; set; } = "";
+    public string TokenCountMethod { get; set; } = "BPE";
+    public string TokenCountScope { get; set; } = "CompressibleRegionsAndDictionary";
 
     public bool IsCompressed { get; set; }
 
