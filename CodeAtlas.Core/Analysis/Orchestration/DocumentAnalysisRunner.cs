@@ -1,4 +1,5 @@
 ﻿using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
 using CodeAtlas.Core.Analysis.Collectors;
 using CodeAtlas.Core.Analysis.Evaluators;
 using CodeAtlas.Core.Infrastructure;
@@ -6,23 +7,24 @@ using CodeAtlas.Core.Models;
 
 namespace CodeAtlas.Core.Analysis.Orchestration;
 
-internal sealed class DocumentAnalysisRunner {
-    private readonly AnalyzerOptions _options;
+internal interface IDocumentAnalysisRunner {
+    CodeFileAnalysisResult Analyze(Document document, SyntaxNode root, SemanticModel semanticModel, string relativeFilePath);
+}
 
-    public DocumentAnalysisRunner(AnalyzerOptions options) {
-        _options = options;
-    }
-
+internal sealed class DocumentAnalysisRunner : IDocumentAnalysisRunner {
     public CodeFileAnalysisResult Analyze(Document document, SyntaxNode root, SemanticModel semanticModel, string relativeFilePath) {
         var filePath = Path.GetFullPath(document.FilePath!);
         var sourceCode = root.SyntaxTree.GetText().ToString();
+        var parseOptions = document.Project.ParseOptions as CSharpParseOptions ?? CSharpParseOptions.Default;
 
         var fileResult = new CodeFileAnalysisResult {
             FilePath = filePath,
             RelativeFilePath = relativeFilePath,
             FileName = Path.GetFileName(filePath),
-            SourceCode = sourceCode
+            SourceCode = sourceCode,
+            CSharpLanguageVersion = parseOptions.LanguageVersion
         };
+        fileResult.PreprocessorSymbols.UnionWith(parseOptions.PreprocessorSymbolNames);
 
         SyntaxInfoCollector.Collect(root, fileResult);
         TypeRelationshipCollector.Collect(root, semanticModel, fileResult);
@@ -30,10 +32,6 @@ internal sealed class DocumentAnalysisRunner {
         ClassDependencyCollector.Collect(root, semanticModel, fileResult);
 
         RiskEvaluator.Evaluate(root, fileResult);
-
-        var chunkProvider = new SourceTextProvider(sourceCode);
-        fileResult.CodeChunks.AddRange(
-            RoslynTextChunker.Split(root, chunkProvider, _options.MaxCharsPerChunk));
 
         return fileResult;
     }

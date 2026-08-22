@@ -1,0 +1,42 @@
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs" xmlns:ui="http://wixtoolset.org/schemas/v4/wxs/ui" xmlns:util="http://wixtoolset.org/schemas/v4/wxs/util">
+  <Package Name="CodeAtlas" Manufacturer="CodeAtlas" Version="$(var.InstallerProductVersion)" Language="1041" UpgradeCode="1A35234F-482F-4034-9859-46B1E98837A0" Scope="perMachine">
+    <MajorUpgrade DowngradeErrorMessage="新しいバージョンの CodeAtlas が既にインストールされています。" />
+    <MediaTemplate EmbedCab="yes" CompressionLevel="high" />
+    <Property Id="CREATE_DESKTOP_SHORTCUT" Value="1" Secure="yes" />
+    <ui:WixUI Id="CodeAtlas_InstallDir" InstallDirectory="INSTALLFOLDER" />
+
+    <StandardDirectory Id="ProgramFiles64Folder">
+      <Directory Id="INSTALLFOLDER" Name="CodeAtlas">
+        <Component Id="WebServiceComponent" Guid="*">
+          <File Id="CodeAtlasWebExe" Source="$(var.PublishDirectory)CodeAtlas.Web.exe" KeyPath="yes" />
+          <File Id="CodeAtlasShortcutIcon" Source="Assets\CodeAtlas.ico" />
+          <ServiceInstall Id="CodeAtlasWebServiceInstall" Name="CodeAtlasWeb" DisplayName="CodeAtlas Web" Description="CodeAtlas ローカル Web アプリケーション" Type="ownProcess" Start="auto" ErrorControl="normal" Account="LocalSystem" Arguments="--urls http://localhost:5274" />
+          <ServiceControl Id="CodeAtlasWebServiceControl" Name="CodeAtlasWeb" Start="install" Stop="both" Remove="uninstall" Wait="yes" />
+        </Component>
+      </Directory>
+    </StandardDirectory>
+
+    <StandardDirectory Id="DesktopFolder">
+      <Component Id="DesktopShortcutComponent" Guid="7A806807-8A6C-4093-973A-7C90B69F4140" Condition="CREATE_DESKTOP_SHORTCUT = 1">
+        <util:InternetShortcut Id="CodeAtlasDesktopShortcut" Name="CodeAtlas" Target="http://localhost:5274/" Type="url" IconFile="[#CodeAtlasShortcutIcon]" IconIndex="0" />
+        <RegistryValue Root="HKCU" Key="Software\CodeAtlas" Name="DesktopShortcut" Type="integer" Value="1" KeyPath="yes" />
+      </Component>
+    </StandardDirectory>
+
+    <StandardDirectory Id="ProgramMenuFolder">
+      <Directory Id="CodeAtlasProgramMenuFolder" Name="CodeAtlas">
+        <Component Id="StartMenuShortcutComponent" Guid="FBE2D6A4-286F-4F7C-AC62-C3129426BF0B">
+          <util:InternetShortcut Id="CodeAtlasStartMenuShortcut" Name="CodeAtlas" Target="http://localhost:5274/" Type="url" IconFile="[#CodeAtlasShortcutIcon]" IconIndex="0" />
+          <RemoveFolder Id="RemoveCodeAtlasProgramMenuFolder" Directory="CodeAtlasProgramMenuFolder" On="uninstall" />
+          <RegistryValue Root="HKCU" Key="Software\CodeAtlas" Name="StartMenuShortcut" Type="integer" Value="1" KeyPath="yes" />
+        </Component>
+      </Directory>
+    </StandardDirectory>
+
+    <Feature Id="MainFeature" Title="CodeAtlas" Level="1">
+      <ComponentRef Id="WebServiceComponent" />
+      <ComponentRef Id="DesktopShortcutComponent" />
+      <ComponentRef Id="StartMenuShortcutComponent" />
+    </Feature>
+  </Package>
+</Wix>

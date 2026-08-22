@@ -1,0 +1,497 @@
+@page "/"
+@implements IDisposable
+@using System.Diagnostics
+@using CodeAtlas.Core
+@using CodeAtlas.Core.Abstractions
+@using CodeAtlas.Core.Services
+@inject AnalyzerApplicationService Analyzer
+@inject SolutionProjectCatalog ProjectCatalog
+@inject LocalPathBrowserService PathBrowser
+@inject UserPreferencesService Preferences
+@inject IWebHostEnvironment HostEnvironment
+
+<PageTitle>CodeAtlas — Local code analysis</PageTitle>
+
+<div class="atlas-page">
+<header class="hero">
+    <div class="brand-mark"><img src="favicon.png?v=2" alt="" /></div>
+    <div class="brand-copy">
+        <p class="eyebrow">LOCAL CODE INTELLIGENCE</p>
+        <h1>CodeAtlas</h1>
+        <p class="hero-copy">.NET ソリューションを読み解き、AI レビュー用の構造化パッケージを生成します。</p>
+    </div>
+    <div class="hero-actions">
+        <div class="local-badge"><span></span> このPC内で実行</div>
+        <div class="theme-control" role="group" aria-label="表示テーマ">
+            <span>テーマ</span>
+            <div class="theme-options">
+                <button type="button" data-theme="light" onclick="CodeAtlasTheme.apply('light')" disabled="@_isRunning">ライト</button>
+                <button type="button" data-theme="dark" onclick="CodeAtlasTheme.apply('dark')" disabled="@_isRunning">ダーク</button>
+            </div>
+        </div>
+    </div>
+</header>
+
+<EditForm Model="_model" OnSubmit="RunAsync" FormName="analysis-form">
+    <div class="workspace dashboard-workspace">
+        <section class="dashboard-grid">
+            <div class="panel flow-card target-card">
+                <div class="panel-heading">
+                    <div><span class="step">01</span><h2>解析対象</h2></div>
+                    <p>ソリューションと生成物の保存先を指定します。</p>
+                </div>
+
+                <label for="solution">ソリューションファイル</label>
+                <div class="path-input">
+                    <InputText id="solution" @bind-Value="_model.SolutionPath" disabled="@_isRunning" placeholder="C:\source\project\Project.sln / Project.slnx" />
+                    <button type="button" class="button secondary" @onclick="() => ShowBrowser(true)" disabled="@_isRunning">参照</button>
+                    <button type="button" class="button ghost" @onclick="LoadProjectsAsync" disabled="@(_isRunning || string.IsNullOrWhiteSpace(_model.SolutionPath))">再読込</button>
+                </div>
+
+                <label for="recent-solution">最近使用したソリューション</label>
+                <select id="recent-solution" class="recent-solution-select" value="@_model.SolutionPath" @onchange="SelectRecentSolutionAsync" disabled="@(_isRunning || _recentSolutions.Count == 0)">
+                    <option value="">@(_recentSolutions.Count == 0 ? "履歴はありません" : "履歴から選択してください")</option>
+                    @foreach (var solutionPath in _recentSolutions.Paths)
+                    {
+                        <option value="@solutionPath" title="@solutionPath">@GetRecentSolutionLabel(solutionPath)</option>
+                    }
+                </select>
+
+                <label for="output">出力先フォルダー</label>
+                <div class="path-input output-path">
+                    <InputText id="output" @bind-Value="_model.OutputDirectory" disabled="@_isRunning" placeholder="C:\source\project\_llm_dump" />
+                    <button type="button" class="button secondary" @onclick="() => ShowBrowser(false)" disabled="@_isRunning">参照</button>
+                    <button type="button" class="button ghost" @onclick="OpenOutputDirectory" disabled="@(string.IsNullOrWhiteSpace(_model.OutputDirectory))">開く</button>
+                </div>
+            </div>
+
+            <div class="panel flow-card projects-card">
+                <div class="panel-heading">
+                    <div><span class="step">02</span><h2>プロジェクト</h2></div>
+                    <p>解析結果へ含めるプロジェクトの範囲を選びます。</p>
+                </div>
+
+                <label for="scope">出力範囲</label>
+                <InputSelect id="scope" @bind-Value="_model.ProjectExportScope" disabled="@_isRunning">
+                    <option value="@ProjectExportScope.LoadedProjectsOnly">解析可能なプロジェクトのみ</option>
+                    <option value="@ProjectExportScope.AllProjectsInSolution">すべてのプロジェクト</option>
+                    <option value="@ProjectExportScope.SelectedProjects">選択したプロジェクトのみ</option>
+                </InputSelect>
+
+                <div class="project-toolbar">
+                    <span>@_projects.Count 件のプロジェクト</span>
+                    <div>
+                        <button type="button" class="text-button" @onclick="() => SelectProjects(true)" disabled="@(!CanSelectProjects)">すべて選択</button>
+                        <button type="button" class="text-button" @onclick="() => SelectProjects(false)" disabled="@(!CanSelectProjects)">クリア</button>
+                    </div>
+                </div>
+
+                <div class="project-list @(!CanSelectProjects ? "disabled" : "")">
+                    @if (_projects.Count == 0)
+                    {
+                        <div class="empty-state">ソリューションを選択すると、ここにプロジェクトが表示されます。</div>
+                    }
+                    else
+                    {
+                        @foreach (var project in _projects)
+                        {
+                            <label class="project-row @(!project.Exists ? "missing" : "")" @key="project.ProjectPath">
+                                <input type="checkbox" @bind="project.Selected" disabled="@(!CanSelectProjects || !project.Exists)" />
+                                <span class="project-icon">@(project.Exists ? "C#" : "!")</span>
+                                <span><strong>@project.ProjectName</strong><small>@project.RelativeProjectPath.Replace('\\', '/')</small></span>
+                            </label>
+                        }
+                    }
+                </div>
+
+                <label class="check-row">
+                    <InputCheckbox @bind-Value="_model.IncludeReferencedProjects" disabled="@(!CanSelectProjects)" />
+                    選択プロジェクトが参照するプロジェクトも含める
+                </label>
+            </div>
+
+            <div class="panel flow-card requirements-card">
+                <div class="panel-heading">
+                    <div><span class="step">03</span><h2>追加レビュー要件</h2></div>
+                    <p>AI に重点的に確認させたい観点があれば入力してください。</p>
+                </div>
+                <InputTextArea id="reviewRequirements" @bind-Value="_model.AdditionalReviewRequirements" disabled="@_isRunning" rows="4" placeholder="例: レイヤー間の依存違反、例外処理、セキュリティ上の懸念を重点的に確認してください。" />
+            </div>
+
+            <div class="panel flow-card settings-panel settings-card">
+                <div class="panel-heading">
+                    <div><span class="step">04</span><h2>生成設定</h2></div>
+                    <p>出力形式と安全に関するオプションを選びます。</p>
+                </div>
+
+                <div class="settings-grid">
+                    <label class="check-card">
+                        <InputCheckbox @bind-Value="_model.UseGitIgnore" disabled="@_isRunning" />
+                        <span><strong>.gitignore を適用</strong><small>除外対象を解析しません</small></span>
+                    </label>
+                    <label class="check-card">
+                        <InputCheckbox @bind-Value="_model.MaskSecrets" disabled="@_isRunning" />
+                        <span><strong>機密情報をマスク</strong><small>既知の秘密情報パターンを隠します</small></span>
+                    </label>
+                    <label class="check-card">
+                        <InputCheckbox @bind-Value="_model.EnableTokenCompression" disabled="@_isRunning" />
+                        <span><strong>Markdownをトークン圧縮</strong><small>有効時は圧縮版だけを出力します</small></span>
+                    </label>
+                </div>
+
+                <div class="designer-setting">
+                    <label class="check-card">
+                        <InputCheckbox @bind-Value="_model.IncludeFormDesignerFiles" disabled="@_isRunning" />
+                        <span><strong>フォームデザイナも含める</strong><small>フォームに対応する .Designer.cs を解析対象に追加します</small></span>
+                    </label>
+                    <p class="designer-token-warning"><strong>留意事項:</strong> デザイナも含めると出力量が増え、AIへ渡す際の消費トークン数が増加します。</p>
+                </div>
+
+                <div class="field-grid">
+                    <div class="field-wide">
+                        <label for="targetModel">AI対象モデル</label>
+                        <InputSelect id="targetModel" @bind-Value="_model.TargetModel" disabled="@(_isRunning || !_model.EnableTokenCompression)">
+                            <option value="@OpenAiTargetModel.Gpt55">GPT-5.5（推奨）</option>
+                            <option value="@OpenAiTargetModel.Gpt54">GPT-5.4</option>
+                        </InputSelect>
+                        <small class="field-help">選択したモデルのBPEトークナイザーで、圧縮効果を正確に計算します。</small>
+                    </div>
+                    <div class="field-wide">
+                        <label for="detailMode">出力詳細度</label>
+                        <InputSelect id="detailMode" @bind-Value="_model.OutputDetailMode" disabled="@_isRunning">
+                            <option value="@MarkdownDetailMode.Full">全文</option>
+                            <option value="@MarkdownDetailMode.ReviewOptimized">レビュー最適化（推奨）</option>
+                        </InputSelect>
+                        <small class="field-help">変更・高リスク・DI構成は全文、それ以外のC#はシグネチャ中心で出力します。</small>
+                    </div>
+                    <div>
+                        <label for="chunk">最大チャンク文字数</label>
+                        <InputNumber id="chunk" @bind-Value="_model.MaxCharsPerChunk" disabled="@_isRunning" min="1" max="1000000" />
+                    </div>
+                    <div>
+                        <label for="zip">ZIP 出力</label>
+                        <InputSelect id="zip" @bind-Value="_model.ZipOutputMode" disabled="@_isRunning">
+                            <option value="@ZipOutputMode.None">ZIP を作成しない</option>
+                            <option value="@ZipOutputMode.SingleArchive">出力全体を1つの ZIP にする</option>
+                        </InputSelect>
+                    </div>
+                </div>
+
+                <div class="diff-note">
+                    <span>↻</span>
+                    <p><strong>差分出力は自動判定</strong><br />前回のスナップショットがあれば差分のみを生成します。</p>
+                </div>
+            </div>
+
+            <div class="panel flow-card execution-card">
+                <div class="panel-heading compact">
+                    <div><span class="step">05</span><h2>解析を実行</h2></div>
+                    <p>設定を確認し、CodeAtlasの解析を開始します。</p>
+                </div>
+                <div class="run-panel">
+                    @if (_isRunning)
+                    {
+                        <div class="progress-meta"><strong>@_status</strong><span>@_progress%</span></div>
+                        <div class="progress-track"><span style="width: @_progress%"></span></div>
+                        <button type="button" class="button cancel full" @onclick="Cancel">解析をキャンセル</button>
+                    }
+                    else
+                    {
+                        <button type="submit" class="button primary full">解析を実行 <span>→</span></button>
+                        <p>解析処理と生成データはこの PC 内で完結します。</p>
+                    }
+                </div>
+            </div>
+        </section>
+    </div>
+</EditForm>
+
+@if (!string.IsNullOrWhiteSpace(_error))
+{
+    <section class="notice error-notice"><strong>解析を開始できませんでした</strong><span>@_error</span></section>
+}
+
+@if (_result is not null)
+{
+    <section class="result-panel">
+        <div class="result-check">✓</div>
+        <div><p class="eyebrow">ANALYSIS COMPLETE</p><h2>解析が完了しました</h2><p>@_result.ProjectCount プロジェクト / @_result.OutputFileCount ファイルを出力しました。</p></div>
+        <button type="button" class="button secondary" @onclick="OpenOutputDirectory">出力フォルダーを開く</button>
+    </section>
+}
+
+<section class="log-panel">
+    <div class="log-heading"><div><span class="status-dot @(_isRunning ? "active" : "")"></span><strong>実行ログ</strong></div><span>@_status</span></div>
+    <pre>@(string.Join(Environment.NewLine, _logs))</pre>
+</section>
+
+@if (_browserVisible && _listing is not null)
+{
+    <div class="modal-backdrop" @onclick="CloseBrowser">
+        <section class="path-browser" role="dialog" aria-modal="true" aria-label="ローカルパスを選択" @onclick:stopPropagation="true">
+            <header><div><p class="eyebrow">LOCAL FILE BROWSER</p><h2>@(_browseSolutions ? "ソリューションを選択" : "出力先フォルダーを選択")</h2></div><button type="button" class="close-button" @onclick="CloseBrowser" aria-label="閉じる">×</button></header>
+            <div class="breadcrumb"><button type="button" @onclick="() => NavigateBrowser(_listing.ParentPath)" disabled="@(_listing.ParentPath is null)">←</button><code>@(string.IsNullOrEmpty(_listing.CurrentPath) ? "PC" : _listing.CurrentPath)</code></div>
+            @if (!string.IsNullOrWhiteSpace(_browserError))
+            {
+                <p class="browser-error">@_browserError</p>
+            }
+            <div class="path-list">
+                @foreach (var entry in _listing.Entries)
+                {
+                    <button type="button" @onclick="() => OpenPath(entry)" @key="entry.FullPath">
+                        <span class="entry-icon">@(entry.IsDirectory ? "▰" : GetSolutionFileBadge(entry.FullPath))</span>
+                        <span>@entry.Name</span>
+                        <small>@(entry.IsDirectory ? "フォルダー" : "Solution")</small>
+                    </button>
+                }
+                @if (_listing.Entries.Count == 0)
+                {
+                    <div class="empty-state">選択できる項目がありません。</div>
+                }
+            </div>
+            <footer>
+                <button type="button" class="button ghost" @onclick="CloseBrowser">キャンセル</button>
+                @if (!_browseSolutions)
+                {
+                    <button type="button" class="button primary" @onclick="ChooseCurrentDirectory" disabled="@(string.IsNullOrEmpty(_listing.CurrentPath))">このフォルダーを選択</button>
+                }
+            </footer>
+        </section>
+    </div>
+}
+
+</div>
+
+@code {
+    private readonly AnalysisFormModel _model = new();
+    private readonly List<ProjectSelectionItem> _projects = [];
+    private readonly RecentSolutionHistory _recentSolutions = new();
+    private readonly List<string> _logs = [];
+    private CancellationTokenSource? _cancellation;
+    private AnalyzerRunResult? _result;
+    private LocalPathListing? _listing;
+    private bool _browserVisible;
+    private bool _browseSolutions;
+    private bool _isRunning;
+    private int _progress;
+    private string _status = "待機中";
+    private string? _error;
+    private string? _browserError;
+
+    private bool CanSelectProjects => !_isRunning && _model.ProjectExportScope == ProjectExportScope.SelectedProjects;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var saved = await Preferences.LoadAsync();
+        AnalysisFormMapper.Restore(saved, _model);
+        _recentSolutions.Restore(saved);
+
+        if (string.IsNullOrWhiteSpace(_model.SolutionPath))
+        {
+            var repositoryRoot = Path.GetFullPath(Path.Combine(HostEnvironment.ContentRootPath, ".."));
+            var repositorySolution = SolutionFileSupport.Extensions.Select(extension => Path.Combine(repositoryRoot, "CodeAtlas" + extension)).FirstOrDefault(File.Exists);
+            if (repositorySolution is not null)
+            {
+                _model.SolutionPath = repositorySolution;
+                _model.OutputDirectory = Path.Combine(Path.GetDirectoryName(repositorySolution)!, "_llm_dump");
+            }
+        }
+
+        if (File.Exists(_model.SolutionPath))
+        {
+            await LoadProjectsAsync();
+        }
+    }
+
+    private async Task LoadProjectsAsync()
+    {
+        _error = null;
+        try
+        {
+            _model.SolutionPath = Path.GetFullPath(_model.SolutionPath);
+            _projects.Clear();
+            _projects.AddRange(ProjectCatalog.Load(_model.SolutionPath));
+            _recentSolutions.Remember(_model.SolutionPath);
+            if (string.IsNullOrWhiteSpace(_model.OutputDirectory))
+            {
+                _model.OutputDirectory = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(_model.SolutionPath))!, "_llm_dump");
+            }
+            await SavePreferencesAsync();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException or ArgumentException)
+        {
+            _error = ex.Message;
+        }
+    }
+
+    private async Task RunAsync()
+    {
+        if (_isRunning) return;
+
+        _error = null;
+        _result = null;
+        _logs.Clear();
+        _progress = 0;
+        _status = "開始準備中";
+
+        try
+        {
+            AnalysisFormValidator.Validate(_model, _projects);
+            _recentSolutions.Remember(_model.SolutionPath);
+            await SavePreferencesAsync();
+
+            var snapshotPath = CodeAtlas.Core.Export.OutputLayout.ResolveLatestSnapshotPath(Path.GetFullPath(_model.OutputDirectory));
+            var diffMode = File.Exists(snapshotPath) ? SnapshotDiffMode.AgainstPreviousOutput : SnapshotDiffMode.None;
+            AddLog(diffMode == SnapshotDiffMode.None
+                ? "前回スナップショットがないため、通常出力を実行します。"
+                : "前回スナップショットとの差分出力を実行します。");
+
+            var request = AnalysisRunRequestFactory.Create(_model, _projects, diffMode);
+
+            _cancellation = new CancellationTokenSource();
+            _isRunning = true;
+            var stopwatch = Stopwatch.StartNew();
+            var logger = new CallbackLogger(AddLog);
+            var progress = new CallbackProgress(UpdateProgress);
+
+            _result = await Analyzer.RunAsync(request, logger, progress, _cancellation.Token);
+            stopwatch.Stop();
+            _progress = 100;
+            _status = "完了";
+            AddLog($"正常終了しました。{stopwatch.Elapsed.TotalSeconds:F2} 秒");
+        }
+        catch (OperationCanceledException)
+        {
+            _status = "キャンセル済み";
+            AddLog("解析をキャンセルしました。");
+        }
+        catch (Exception ex)
+        {
+            _status = "エラー";
+            _error = ex.Message;
+            AddLog(ex.ToString());
+        }
+        finally
+        {
+            _isRunning = false;
+            _cancellation?.Dispose();
+            _cancellation = null;
+        }
+    }
+
+    private Task SavePreferencesAsync() => Preferences.SaveAsync(AnalysisFormMapper.CreatePreferences(_model, _recentSolutions.Paths));
+
+    private void AddLog(string message) => _ = InvokeAsync(() =>
+    {
+        _logs.Add($"[{DateTime.Now:HH:mm:ss}] {message}");
+        StateHasChanged();
+    });
+
+    private void UpdateProgress(string message, int percent) => _ = InvokeAsync(() =>
+    {
+        _status = message;
+        _progress = Math.Clamp(percent, 0, 100);
+        StateHasChanged();
+    });
+
+    private void SelectProjects(bool selected)
+    {
+        foreach (var project in _projects.Where(project => project.Exists)) project.Selected = selected;
+    }
+
+    private void Cancel() => _cancellation?.Cancel();
+
+    private void OpenOutputDirectory()
+    {
+        try
+        {
+            if (!Directory.Exists(_model.OutputDirectory)) throw new DirectoryNotFoundException("出力先フォルダーがまだ存在しません。");
+            Process.Start(new ProcessStartInfo { FileName = _model.OutputDirectory, UseShellExecute = true });
+        }
+        catch (Exception ex) when (ex is IOException or InvalidOperationException or UnauthorizedAccessException)
+        {
+            _error = ex.Message;
+        }
+    }
+
+    private void ShowBrowser(bool browseSolutions)
+    {
+        _browseSolutions = browseSolutions;
+        _browserVisible = true;
+        var candidate = browseSolutions ? Path.GetDirectoryName(_model.SolutionPath) : _model.OutputDirectory;
+        if (string.IsNullOrWhiteSpace(candidate) || !Directory.Exists(candidate))
+        {
+            candidate = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "source", "repos");
+            if (!Directory.Exists(candidate)) candidate = "";
+        }
+        NavigateBrowser(candidate);
+    }
+
+    private void NavigateBrowser(string? path)
+    {
+        try
+        {
+            _browserError = null;
+            _listing = PathBrowser.Browse(path, _browseSolutions);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            _browserError = ex.Message;
+        }
+    }
+
+    private async Task OpenPath(LocalPathEntry entry)
+    {
+        if (entry.IsDirectory)
+        {
+            NavigateBrowser(entry.FullPath);
+            return;
+        }
+        _model.SolutionPath = entry.FullPath;
+        _model.OutputDirectory = GetDefaultOutputDirectory(entry.FullPath);
+        _browserVisible = false;
+        await LoadProjectsAsync();
+    }
+
+    private async Task SelectRecentSolutionAsync(ChangeEventArgs args)
+    {
+        var solutionPath = args.Value?.ToString();
+        if (string.IsNullOrWhiteSpace(solutionPath)) return;
+        if (!File.Exists(solutionPath))
+        {
+            _recentSolutions.Remove(solutionPath);
+            _error = "選択したソリューションファイルが見つからないため、履歴から削除しました。";
+            await SavePreferencesAsync();
+            return;
+        }
+        _model.SolutionPath = solutionPath;
+        _model.OutputDirectory = GetDefaultOutputDirectory(solutionPath);
+        await LoadProjectsAsync();
+    }
+
+    private static string GetRecentSolutionLabel(string solutionPath) => $"{Path.GetFileName(solutionPath)} — {Path.GetDirectoryName(solutionPath)}";
+    private static string GetDefaultOutputDirectory(string solutionPath) => Path.Combine(Path.GetDirectoryName(Path.GetFullPath(solutionPath))!, "_llm_dump");
+    private static string GetSolutionFileBadge(string solutionPath) => Path.GetExtension(solutionPath).TrimStart('.').ToUpperInvariant();
+
+    private void ChooseCurrentDirectory()
+    {
+        if (_listing is null || string.IsNullOrEmpty(_listing.CurrentPath)) return;
+        _model.OutputDirectory = _listing.CurrentPath;
+        _browserVisible = false;
+    }
+
+    private void CloseBrowser() => _browserVisible = false;
+    public void Dispose() => _cancellation?.Cancel();
+
+    private sealed class CallbackLogger(Action<string> callback) : IAnalysisLogger
+    {
+        public void Info(string message) => callback(message);
+        public void Warn(string message) => callback($"WARN: {message}");
+        public void Error(string message) => callback($"ERROR: {message}");
+    }
+
+    private sealed class CallbackProgress(Action<string, int> callback) : IAnalysisProgress
+    {
+        public void Report(string message, int percent) => callback(message, percent);
+    }
+}

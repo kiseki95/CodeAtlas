@@ -26,10 +26,7 @@ internal static class ClassDependencyCollector {
         "CancellationToken"
     };
 
-    public static void Collect(
-        SyntaxNode root,
-        SemanticModel semanticModel,
-        CodeFileAnalysisResult fileResult) {
+    public static void Collect(SyntaxNode root, SemanticModel semanticModel, CodeFileAnalysisResult fileResult) {
         foreach (var classDecl in root.DescendantNodes().OfType<ClassDeclarationSyntax>()) {
             AnalyzeClassDependencies(classDecl, semanticModel, fileResult);
         }
@@ -39,10 +36,7 @@ internal static class ClassDependencyCollector {
         }
     }
 
-    private static void AnalyzeClassDependencies(
-        TypeDeclarationSyntax typeDecl,
-        SemanticModel semanticModel,
-        CodeFileAnalysisResult fileResult) {
+    private static void AnalyzeClassDependencies(TypeDeclarationSyntax typeDecl, SemanticModel semanticModel, CodeFileAnalysisResult fileResult) {
         if (semanticModel.GetDeclaredSymbol(typeDecl) is not INamedTypeSymbol typeSymbol) {
             return;
         }
@@ -87,10 +81,7 @@ internal static class ClassDependencyCollector {
         }
     }
 
-    private static void AddDependencyType(
-        ITypeSymbol? typeSymbol,
-        HashSet<string> dependencies,
-        INamedTypeSymbol ownerType) {
+    private static void AddDependencyType(ITypeSymbol? typeSymbol, HashSet<string> dependencies, INamedTypeSymbol ownerType) {
         if (typeSymbol is null) {
             return;
         }

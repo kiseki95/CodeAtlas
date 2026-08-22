@@ -1,188 +1,188 @@
 # CodeAtlas
 
 ![.NET](https://img.shields.io/badge/.NET-8%20%7C%204.8-blue)
-![License](https://img.shields.io/badge/license-MIT-green) ![AI
-Ready](https://img.shields.io/badge/AI-Code%20Review%20Ready-purple)
+![License](https://img.shields.io/badge/license-MIT-green)
+![AI Ready](https://img.shields.io/badge/AI-Code%20Review%20Ready-purple)
 ![Platform](https://img.shields.io/badge/platform-Windows-lightgrey)
 
-Analyze .NET solutions and generate **AI‑ready code review packages**.
+.NETソリューションをローカルで解析し、AIコードレビューへ渡しやすいMarkdownパッケージを生成するツールです。
 
-CodeAtlas is a Roslyn‑powered analysis tool that extracts architecture,
-dependencies, and complexity information from a .NET solution and
-exports structured Markdown documentation and review bundles optimized
-for AI‑assisted analysis.
+![CodeAtlas Web UI](docs/CodeAtlas_Screenshot.png)
 
-------------------------------------------------------------------------
+## 概要
 
-# 概要 (Overview)
+CodeAtlasはRoslynとMSBuild Workspaceを利用して、ソリューション構造、プロジェクト参照、名前空間、型、依存関係、複雑度、リスク情報を抽出します。解析と出力はPC内で完結し、外部サービスへソースコードを送信しません。
 
-**CodeAtlas** は Roslyn を利用した .NET ソリューション解析ツールです。\
-ソリューション構造・依存関係・名前空間・コード複雑度などを解析し、
+主な利用目的は次のとおりです。
 
--   Markdown ドキュメント
--   AIコードレビュー用パッケージ
+- AIによるコードレビュー
+- アーキテクチャと依存関係の確認
+- 変更ファイル中心の差分レビュー
+- 大規模ソリューションの構造把握
+- レビュー用MarkdownとZIPの生成
 
-を生成します。
+## 対応範囲
 
-ChatGPT や Claude などの
-**LLMによるコードレビューを前提とした構造化出力**を提供します。
+| 項目 | 対応内容 |
+| --- | --- |
+| ソリューション | `.sln`、`.slnx` |
+| 言語 | C# |
+| プラットフォーム | .NET 8、.NET Framework 4.8 |
+| プロジェクト形式 | SDK形式、従来形式の.NET Framework C#プロジェクト |
+| プレゼンテーション | ローカルWeb UI、CLI、WinForms |
+| OS | Windows x64 |
 
-------------------------------------------------------------------------
+従来形式の.NET Frameworkプロジェクトを解析する場合は、Visual StudioまたはBuild Toolsと、対象バージョンの.NET Framework Developer Packが必要です。
 
-# Screenshot / スクリーンショット
+## 主な機能
 
-![CodeAtlas UI](docs/CodeAtlas_Screenshot.png)
+### コード解析
 
-------------------------------------------------------------------------
+- ソリューションとプロジェクト構造の抽出
+- プロジェクト参照、名前空間、型、メンバー、依存関係の解析
+- 複雑度、リスク理由、DI構成の抽出
+- `.gitignore`の適用
+- フォームデザイナファイルを含めるか選択
+- 対象プロジェクトと参照先プロジェクトの選択
 
-# Why CodeAtlas?
+### AIレビュー向け出力
 
-Large .NET solutions are difficult to review manually.\
-CodeAtlas extracts the structure of a codebase and prepares review
-materials optimized for AI‑assisted analysis.
+- 通常Markdownとレビュー最適化Markdown
+- 前回スナップショットを基準にした差分出力
+- 変更ファイル、高リスクコード、DI構成を優先するレビュー最適化
+- 空セクション、重複ファイル一覧、冗長な`namespace.graph`と`class.graph`を非出力
+- ZIPアーカイブ生成
+- 追加レビュー要件の反映
 
-Typical use cases:
+### トークン削減
 
--   Architecture review
--   Dependency inspection
--   AI‑assisted code analysis
--   Documentation generation
+- GPT-5.4／GPT-5.5をWeb UIまたはCLIから選択
+- 選択モデル用のBPEプロファイルでトークン数と圧縮効果を計算
+- 現在のGPT-5.4／GPT-5.5プロファイルは`o200k_base`を使用
+- 圧縮辞書によるMarkdown置換
+- 通常Markdownと圧縮Markdownを混在させず、選択結果だけを保持
+- レビュー最適化では低リスクコードをシグネチャ中心に縮約
 
-------------------------------------------------------------------------
+### 安全性と性能
 
-# なぜ CodeAtlas なのか
+- IPアドレス、ユーザーID、パスワードなどの機密情報をマスク
+- ファイルハッシュによる解析キャッシュ
+- 変更ファイルだけを再解析
+- 解析とMarkdown出力の制限付き並列処理
+- ストリーミング出力によるメモリ使用量の抑制
+- 同一出力先への同時実行を直列化
 
-大規模な .NET
-ソリューションは構造を把握するだけでも大きな負担になります。
+## Web UIのクイックスタート
 
-CodeAtlas はコードベースの構造を抽出し、
-**AIレビューに最適化されたレビュー素材**を生成します。
-
-主な用途
-
--   アーキテクチャレビュー
--   依存関係分析
--   AIコードレビュー
--   ドキュメント生成
-
-------------------------------------------------------------------------
-
-# Features / 主な機能
-
-## Solution Structure Analysis / ソリューション構造解析
-
--   Project structure detection
--   Project dependency analysis
--   Namespace relationship analysis
--   Class structure extraction
--   Code complexity indicators
-
-------------------------------------------------------------------------
-
-## Markdown Documentation Generation / Markdownドキュメント生成
-
-Generates documentation including:
-
--   Solution overview
--   Project dependency graphs
--   Namespace dependency graphs
--   Class relationship graphs
-
-------------------------------------------------------------------------
-
-## AI Code Review Package / AIレビュー用パッケージ生成
-
-Optimized outputs for LLM-based analysis.
-
--   Architecture review materials
--   High‑risk code chunk extraction
--   Top risk file listing
--   Packaged review archive (ZIP)
-
-------------------------------------------------------------------------
-
-# Quick Start / クイックスタート
-
-1.  Download the latest release
-2.  Launch **CodeAtlas.exe**
-3.  Select a `.sln` file
-4.  Choose output directory
-5.  Run analysis
-
-------------------------------------------------------------------------
-
-# Example Output / 出力例
-
-    analysis/
-     ├ solution_overview.md
-     ├ dependency_graph.md
-     ├ namespace_graph.md
-     ├ class_relationships.md
-     ├ high_risk_files.md
-     └ review_package.zip
-
-------------------------------------------------------------------------
-
-# AI Code Review Workflow
-
-1.  Run CodeAtlas
-2.  Generate review ZIP
-3.  Upload ZIP to AI
-4.  Request code review
-
-Example prompt:
-
-Please review this .NET codebase.
-
-Focus on: - architecture problems - dependency violations - high
-complexity code - potential bugs
-
-------------------------------------------------------------------------
-
-# AIコードレビュー手順
-
-1.  CodeAtlas を実行
-2.  レビュー用 ZIP を生成
-3.  AI にアップロード
-4.  コードレビューを依頼
-
-------------------------------------------------------------------------
-
-# Architecture
-
-``` mermaid
-flowchart TD
-A[Roslyn Analyzer] --> B[SolutionAnalysisResult]
-B --> C[MarkdownExporter]
-B --> D[ReviewPackageExporter]
-D --> E[ZipArchiveExporter]
+```powershell
+dotnet run --project CodeAtlas.Web
 ```
 
-Each exporter follows the **single responsibility principle**.
+ブラウザーで`http://localhost:5274/`を開きます。Webサーバーはループバック接続だけを受け付けます。
 
-各Exporterは **単一責任原則** に基づいて設計されています。
+1. `.sln`または`.slnx`を選択します。
+2. 出力先と対象プロジェクトを指定します。
+3. 生成設定、出力詳細度、GPTモデルを選択します。
+4. 「解析を実行」を押します。
+5. 生成されたMarkdownまたはZIPをAIへ渡します。
 
-------------------------------------------------------------------------
+Web UIはライト／ダークテーマ、最近使用したソリューション、ローカルパス選択、進捗と実行ログ表示に対応しています。GPTモデルは「Markdownをトークン圧縮」を有効にすると選択できます。
 
-# Supported Frameworks / 対応フレームワーク
+## MSIインストーラー
 
--   .NET 8
--   .NET Framework 4.8
+```powershell
+dotnet build CodeAtlas.Installer/CodeAtlas.Installer.wixproj -c Release
+```
 
-------------------------------------------------------------------------
+MSIは`CodeAtlas.Installer/publish/CodeAtlas.msi`へ生成されます。ビルド時にWindows x64向けの自己完結型単一EXEも発行されます。
 
-# Installation
+インストール内容:
 
-Clone the repository
+- `C:\Program Files\CodeAtlas\CodeAtlas.Web.exe`
+- Windowsサービス`CodeAtlasWeb`として自動起動
+- `http://localhost:5274/`でWeb UIを公開
+- スタートメニューへCodeAtlasリンクを作成
+- デスクトップリンクはセットアップ画面で選択
+- Web UI、ブラウザータブ、ショートカットに共通アイコンを使用
 
-git clone https://github.com/kiseki95/CodeAtlas.git
+インストールとアンインストールには管理者権限が必要です。新しいMSIを配布するときは、`CodeAtlas.Installer/CodeAtlas.Installer.wixproj`の`InstallerProductVersion`を上げてください。
 
-------------------------------------------------------------------------
+## CLI
 
-# License
+```text
+CodeAtlas.Cli <solution-file> [output-dir] [review-requirements-file] [auto|full|diff] [full|review] [gpt-5.4|gpt-5.5]
+```
+
+例:
+
+```powershell
+dotnet run --project CodeAtlas.Cli -- .\CodeAtlas.sln .\_llm_dump "" auto review gpt-5.5
+```
+
+## 出力構成
+
+```text
+output/
+├─ 01_通常Markdown/
+├─ 02_差分レビュー/
+├─ 03_圧縮Markdown/
+├─ 04_解析情報/
+└─ 05_ZIPアーカイブ/
+```
+
+- 圧縮を無効にした場合は`01_通常Markdown`を保持します。
+- 圧縮が成立した場合は通常Markdownを残さず、`03_圧縮Markdown`を保持します。
+- 前回スナップショットがある場合は`02_差分レビュー`へ変更一覧と変更本文を生成します。
+- スナップショットは`04_解析情報`で管理します。
+- 解析キャッシュは`%LOCALAPPDATA%\CodeAtlas\analysis-cache`で管理します。
+
+## 出力詳細度
+
+| モード | 内容 |
+| --- | --- |
+| 全文 | 対象ソースの本文を含む完全なMarkdownを生成 |
+| レビュー最適化 | 変更、高リスク、DI構成は全文、それ以外のC#はシグネチャ中心で生成 |
+
+差分レビューに変更本文が含まれる場合、プロジェクトMarkdownでは同じ本文を重複出力せず、差分レビュー側を参照します。
+
+## プロジェクト構成
+
+| プロジェクト | 責務 |
+| --- | --- |
+| `CodeAtlas.Core` | 解析、キャッシュ、差分、Markdown、圧縮、ZIP |
+| `CodeAtlas.Web` | ローカルWeb UI |
+| `CodeAtlas.Cli` | コマンドラインUI |
+| `CodeAtlas.WinForms` | WinForms UI |
+| `CodeAtlas.Core.Tests` | Coreと生成成果物の自動テスト |
+| `CodeAtlas.Installer` | Windowsサービスを導入するWiX MSI |
+
+```mermaid
+flowchart LR
+    UI[Web / CLI / WinForms] --> Core[CodeAtlas.Core]
+    Core --> Roslyn[Roslyn / MSBuild Workspace]
+    Core --> Cache[File Hash Cache]
+    Core --> Markdown[Markdown / Diff Export]
+    Markdown --> Compression[Token Compression]
+    Compression --> Zip[ZIP Archive]
+```
+
+## ビルドとテスト
+
+```powershell
+dotnet build CodeAtlas.sln -c Release
+dotnet test CodeAtlas.Core.Tests/CodeAtlas.Core.Tests.csproj -c Release
+```
+
+Windows x64向け単一EXEだけを発行する場合:
+
+```powershell
+dotnet publish CodeAtlas.Web/CodeAtlas.Web.csproj -p:PublishProfile=SingleExe-win-x64
+```
+
+成果物は`CodeAtlas.Web/bin/Release/net8.0/win-x64/publish/CodeAtlas.Web.exe`です。
+
+## ライセンス
 
 MIT License
 
 Copyright (c) 2026 Kiseki Watanabe
-
-This project is licensed under the MIT License - see the LICENSE file for details.

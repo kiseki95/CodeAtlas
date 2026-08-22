@@ -1,0 +1,32 @@
+﻿<!DOCTYPE html>
+<html lang="ja">
+
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <base href="/" />
+    <link rel="stylesheet" href="app.css" />
+    <link rel="stylesheet" href="CodeAtlas.Web.styles.css" />
+    <link rel="icon" type="image/png" sizes="any" href="favicon.png?v=2" />
+    <HeadOutlet @rendermode="InteractiveServer" />
+</head>
+
+<body>
+    <Routes @rendermode="InteractiveServer" />
+    <script>
+        window.CodeAtlasTheme = {
+            apply: function (theme) {
+                const selected = theme === "dark" ? "dark" : "light";
+                document.documentElement.classList.toggle("theme-dark", selected === "dark");
+                document.documentElement.classList.toggle("theme-light", selected === "light");
+                try { localStorage.setItem("codeatlas-theme", selected); } catch { }
+            }
+        };
+        let initialTheme = "light";
+        try { initialTheme = localStorage.getItem("codeatlas-theme") || "light"; } catch { }
+        CodeAtlasTheme.apply(initialTheme);
+    </script>
+    <script src="_framework/blazor.web.js"></script>
+</body>
+
+</html>

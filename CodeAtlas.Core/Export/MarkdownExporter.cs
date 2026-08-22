@@ -1,389 +1,152 @@
-﻿using CodeAtlas.Core.Infrastructure;
-using CodeAtlas.Core.Models;
 using System.Text;
+using CodeAtlas.Core.Models;
+using CodeAtlas.Core.Snapshot;
 
 namespace CodeAtlas.Core.Export;
 
 internal static class MarkdownExporter {
-    public static IReadOnlyList<string> Export(SolutionAnalysisResult result, string outputRootDirectory, AnalyzerOptions options) {
+    private const string ReviewOptimizationHeading = "## レビュー最適化";
+    private const int OutputFormatVersion = 2;
+
+    public static IReadOnlyList<string> Export(SolutionAnalysisResult result, string outputRootDirectory, AnalyzerOptions options, ReviewExportContext reviewContext) => ExportAsync(result, outputRootDirectory, options, reviewContext).GetAwaiter().GetResult();
+
+    public static async Task<IReadOnlyList<string>> ExportAsync(SolutionAnalysisResult result, string outputRootDirectory, AnalyzerOptions options, ReviewExportContext reviewContext, CancellationToken cancellationToken = default) {
         var markdownDirectory = OutputLayout.GetMarkdownDirectory(outputRootDirectory);
-        Directory.CreateDirectory(markdownDirectory);
+        using var staging = GeneratedOutputStaging.Create(markdownDirectory);
+        var stagingDirectory = staging.DirectoryPath;
 
-        var exportedPaths = new List<string> {
-            ExportSolutionOverview(result, markdownDirectory),
-            ExportSolutionGraph(result, markdownDirectory)
-        };
+        var exportedPaths = new List<string> { ExportSolutionOverview(result, stagingDirectory, options) };
 
-        var index = 1;
-        foreach (var project in result.Projects.OrderBy(p => p.ProjectName)) {
-            var fileName = $"{index:D2}_{SanitizeFileName(project.ProjectName)}.md";
-            var path = Path.Combine(markdownDirectory, fileName);
-            File.WriteAllText(path, BuildProjectMarkdown(project, options), new UTF8Encoding(false));
-            exportedPaths.Add(path);
-
-            var namespaceGraphFileName = $"{index:D2}_{SanitizeFileName(project.ProjectName)}.namespace.graph.md";
-            var namespaceGraphPath = Path.Combine(markdownDirectory, namespaceGraphFileName);
-            File.WriteAllText(namespaceGraphPath, BuildProjectNamespaceGraphMarkdown(project), new UTF8Encoding(false));
-            exportedPaths.Add(namespaceGraphPath);
-
-            var classGraphFileName = $"{index:D2}_{SanitizeFileName(project.ProjectName)}.class.graph.md";
-            var classGraphPath = Path.Combine(markdownDirectory, classGraphFileName);
-            File.WriteAllText(classGraphPath, BuildProjectClassGraphMarkdown(project), new UTF8Encoding(false));
-            exportedPaths.Add(classGraphPath);
-
-            index++;
+        if (!options.IsReviewOptimized && DependencyGraphExporter.HasSolutionProjectGraphData(result)) {
+            exportedPaths.Add(ExportSolutionGraph(result, stagingDirectory));
         }
 
-        return exportedPaths;
+        var projects = result.Projects.OrderBy(project => project.ProjectName, StringComparer.Ordinal).ToArray();
+        var projectPaths = new string[projects.Length];
+        var parallelOptions = new ParallelOptions { MaxDegreeOfParallelism = Math.Min(2, Math.Max(1, options.MaxDegreeOfParallelism)), CancellationToken = cancellationToken };
+        await Parallel.ForEachAsync(Enumerable.Range(0, projects.Length), parallelOptions, async (index, token) => {
+            var project = projects[index];
+            var fileName = $"{index + 1:D2}_{SanitizeFileName(project.ProjectName)}.md";
+            var path = Path.Combine(stagingDirectory, fileName);
+            projectPaths[index] = await GeneratedTextFileWriter.WriteAsync(path, writer => ProjectMarkdownBuilder.Write(writer, project, options, reviewContext, token), token);
+        });
+
+        exportedPaths.AddRange(projectPaths);
+
+        return staging.Publish(exportedPaths);
     }
 
-    private static string ExportSolutionOverview(SolutionAnalysisResult result, string markdownDirectory) {
-        var sb = new StringBuilder();
+    public static bool HasOutput(string outputRootDirectory) {
+        var markdownDirectory = OutputLayout.GetMarkdownDirectory(outputRootDirectory);
+        return Directory.Exists(markdownDirectory) && Directory.EnumerateFiles(markdownDirectory, "*.md", SearchOption.TopDirectoryOnly).Any();
+    }
 
-        sb.AppendLine("# ソリューション概要");
-        sb.AppendLine();
-        sb.AppendLine($"- ソリューション名: {result.SolutionName}");
-        sb.AppendLine($"- プロジェクト数: {result.Projects.Count}");
-        sb.AppendLine($"- 生成日時: {DateTime.Now:yyyy-MM-dd HH:mm:ss}");
-        sb.AppendLine();
-
-        sb.AppendLine("## プロジェクト一覧");
-        sb.AppendLine();
-        foreach (var p in result.Projects.OrderBy(p => p.ProjectName)) {
-            var layer = p.LayerName is null ? "" : $" [{p.LayerName}]";
-            sb.AppendLine($"- **{p.ProjectName}**{layer} : {NormalizeSlashes(p.RelativeProjectPath)}");
+    public static bool IsOutputConfigurationCurrent(string outputRootDirectory, AnalyzerOptions options) {
+        var overviewPath = Path.Combine(OutputLayout.GetMarkdownDirectory(outputRootDirectory), "00_solution-overview.md");
+        if (!File.Exists(overviewPath)) {
+            return false;
         }
 
-        sb.AppendLine();
-        sb.AppendLine("## プロジェクト依存");
-        sb.AppendLine();
-        foreach (var p in result.Projects.OrderBy(p => p.ProjectName)) {
-            var refs = p.ProjectReferences.Count == 0
-                ? "_(なし)_"
-                : string.Join(", ", p.ProjectReferences.OrderBy(x => x));
-            sb.AppendLine($"- **{p.ProjectName}** -> {refs}");
+        try {
+            var expectedMarker = BuildOutputProfileMarker(options);
+            return File.ReadLines(overviewPath).Any(line => string.Equals(line.Trim(), expectedMarker, StringComparison.Ordinal));
+        } catch (IOException) {
+            return false;
+        } catch (UnauthorizedAccessException) {
+            return false;
         }
+    }
 
-        sb.AppendLine();
-        sb.AppendLine("## 依存方向違反");
-        sb.AppendLine();
-        if (result.DependencyViolations.Count == 0) {
-            sb.AppendLine("- _(なし)_");
-        } else {
-            foreach (var v in result.DependencyViolations.OrderBy(x => x.FromProject).ThenBy(x => x.ToProject)) {
-                sb.AppendLine($"- **{v.FromProject} [{v.FromLayer}]** -> **{v.ToProject} [{v.ToLayer}]**");
+    public static void DeleteRedundantStandaloneGraphFiles(string outputRootDirectory) {
+        GeneratedFileCleaner.DeleteTopLevelFiles(OutputLayout.GetMarkdownDirectory(outputRootDirectory), "*.namespace.graph.md", "*.class.graph.md");
+    }
+
+    private static string ExportSolutionOverview(SolutionAnalysisResult result, string markdownDirectory, AnalyzerOptions options) {
+        var builder = new StringBuilder();
+
+        builder.AppendLine("# ソリューション概要");
+        builder.AppendLine();
+        builder.AppendLine(BuildOutputProfileMarker(options));
+        builder.AppendLine();
+        builder.AppendLine($"- ソリューション名: {result.SolutionName}");
+        builder.AppendLine($"- プロジェクト数: {result.Projects.Count}");
+        builder.AppendLine($"- 生成日時: {DateTime.Now:yyyy-MM-dd HH:mm:ss}");
+
+        var projects = result.Projects.OrderBy(project => project.ProjectName, StringComparer.Ordinal).ToArray();
+        if (projects.Length > 0) {
+            builder.AppendLine();
+            builder.AppendLine("## プロジェクト一覧");
+            builder.AppendLine();
+            foreach (var project in projects) {
+                var layer = project.LayerName is null ? "" : $" [{project.LayerName}]";
+                builder.AppendLine($"- **{project.ProjectName}**{layer} : " + MarkdownFormatting.NormalizePath(project.RelativeProjectPath));
             }
         }
 
-        var path = Path.Combine(markdownDirectory, "00_solution-overview.md");
-        File.WriteAllText(path, sb.ToString(), new UTF8Encoding(false));
-        return path;
-    }
-
-    private static string BuildProjectMarkdown(ProjectAnalysisResult project, AnalyzerOptions options) {
-        var sb = new StringBuilder();
-
-        sb.AppendLine($"# {project.ProjectName}");
-        sb.AppendLine();
-        sb.AppendLine($"- プロジェクト: {NormalizeSlashes(project.RelativeProjectPath)}");
-        sb.AppendLine($"- レイヤー: {project.LayerName ?? "(未判定)"}");
-        sb.AppendLine($"- コードファイル数: {project.CodeFiles.Count}");
-        sb.AppendLine($"- 補助ファイル数: {project.NonCodeFiles.Count}");
-        sb.AppendLine($"- 生成日時: {DateTime.Now:yyyy-MM-dd HH:mm:ss}");
-        sb.AppendLine();
-
-        sb.AppendLine("## AIレビュー観点");
-        sb.AppendLine();
-        sb.AppendLine("- レイヤー構造と依存方向");
-        sb.AppendLine("- interface と implementation の対応");
-        sb.AppendLine("- 継承の妥当性");
-        sb.AppendLine("- DI 登録の集中度と責務分離");
-        sb.AppendLine("- 独自DIラッパーの肥大化");
-        sb.AppendLine("- namespace 境界の一貫性");
-        sb.AppendLine("- 重複実装や過剰な依存");
-        sb.AppendLine("- 設定値や秘匿情報の漏れ");
-        sb.AppendLine();
-
-        sb.AppendLine("## Review Priority Top Files");
-        sb.AppendLine();
-
-        var priorityFiles = project.CodeFiles
-            .OrderByDescending(x => x.RiskScore)
-            .ThenBy(x => x.RelativeFilePath, StringComparer.Ordinal)
-            .Take(10)
-            .ToList();
-
-        if (priorityFiles.Count == 0) {
-            sb.AppendLine("- _(なし)_");
-        } else {
-            foreach (var file in priorityFiles) {
-                var reasons = file.RiskReasons.Count == 0
-                    ? "-"
-                    : string.Join(" / ", file.RiskReasons);
-
-                sb.AppendLine($"- **Score {file.RiskScore}** : {NormalizeSlashes(file.RelativeFilePath)}");
-                sb.AppendLine($"  - {reasons}");
+        var projectsWithReferences = projects.Where(project => project.ProjectReferences.Count > 0).ToArray();
+        if (projectsWithReferences.Length > 0) {
+            builder.AppendLine();
+            builder.AppendLine("## プロジェクト依存");
+            builder.AppendLine();
+            foreach (var project in projectsWithReferences) {
+                builder.AppendLine($"- **{project.ProjectName}** -> {string.Join(", ", project.ProjectReferences.OrderBy(reference => reference, StringComparer.Ordinal))}");
             }
         }
 
-        sb.AppendLine();
+        if (result.DependencyViolations.Count > 0) {
+            builder.AppendLine();
+            builder.AppendLine("## 依存方向違反");
+            builder.AppendLine();
+            foreach (var violation in result.DependencyViolations.OrderBy(item => item.FromProject).ThenBy(item => item.ToProject)) {
+                builder.AppendLine($"- **{violation.FromProject} [{violation.FromLayer}]** " + $"-> **{violation.ToProject} [{violation.ToLayer}]**");
+            }
+        }
+
+        if (options.IsReviewOptimized) {
+            AppendReviewOptimizationGuide(builder, options);
+        }
+
+        return GeneratedTextFileWriter.Write(Path.Combine(markdownDirectory, "00_solution-overview.md"), builder.ToString());
+    }
+
+    private static void AppendReviewOptimizationGuide(StringBuilder builder, AnalyzerOptions options) {
+        builder.AppendLine();
+        builder.AppendLine(ReviewOptimizationHeading);
+        builder.AppendLine();
+        builder.AppendLine($"- RiskScore {options.ReviewFullSourceRiskThreshold} 以上、DI構成、変更ファイルは全文を維持します。");
+        builder.AppendLine("- 低リスクのC#ファイルは型とメンバーのシグネチャだけを出力します。");
+        builder.AppendLine("- 差分レビューに変更本文がある場合、プロジェクトMarkdownでは参照だけを出力します。");
 
         if (!string.IsNullOrWhiteSpace(options.AdditionalReviewRequirements)) {
-            sb.AppendLine();
-            sb.AppendLine("## AIレビュー追加要件");
-            sb.AppendLine();
-            sb.AppendLine(options.AdditionalReviewRequirements.Trim());
-            sb.AppendLine();
+            builder.AppendLine();
+            builder.AppendLine("## AIレビュー追加要件");
+            builder.AppendLine();
+            builder.AppendLine(options.AdditionalReviewRequirements.Trim());
         }
-
-        sb.AppendLine("## Namespace Dependency Graph");
-        sb.AppendLine();
-        sb.AppendLine(DependencyGraphExporter.BuildProjectNamespaceGraph(project));
-        sb.AppendLine();
-
-        sb.AppendLine("## ProjectReference");
-        sb.AppendLine();
-        if (project.ProjectReferences.Count == 0) {
-            sb.AppendLine("- _(なし)_");
-        } else {
-            foreach (var reference in project.ProjectReferences.OrderBy(x => x)) {
-                sb.AppendLine($"- {reference}");
-            }
-        }
-
-        sb.AppendLine();
-        sb.AppendLine("## Namespace マップ");
-        sb.AppendLine();
-        WriteMultiMap(sb, project.NamespaceMap);
-
-        sb.AppendLine();
-        sb.AppendLine("## using 依存集計");
-        sb.AppendLine();
-        if (project.UsingCounts.Count == 0) {
-            sb.AppendLine("- _(なし)_");
-        } else {
-            foreach (var pair in project.UsingCounts.OrderByDescending(x => x.Value).ThenBy(x => x.Key)) {
-                sb.AppendLine($"- **{pair.Key}** : {pair.Value}");
-            }
-        }
-
-        sb.AppendLine();
-        sb.AppendLine("## インターフェース実装マップ");
-        sb.AppendLine();
-        WriteMultiMap(sb, project.InterfaceMap);
-
-        sb.AppendLine();
-        sb.AppendLine("## 継承マップ");
-        sb.AppendLine();
-        WriteMultiMap(sb, project.InheritanceMap);
-
-        sb.AppendLine();
-        sb.AppendLine("## Namespace 依存マップ");
-        sb.AppendLine();
-        WriteMultiMap(sb, project.NamespaceDependencyMap);
-
-        sb.AppendLine();
-        sb.AppendLine("## クラス依存マップ");
-        sb.AppendLine();
-        WriteMultiMap(sb, project.ClassDependencyMap);
-
-        sb.AppendLine();
-        sb.AppendLine("## DI 登録候補");
-        sb.AppendLine();
-        if (project.DiRegistrations.Count == 0) {
-            sb.AppendLine("- _(なし)_");
-        } else {
-            foreach (var di in project.DiRegistrations.OrderBy(x => x.FileName).ThenBy(x => x.LineNumber)) {
-                var impl = string.IsNullOrWhiteSpace(di.ImplementationType) ? "" : $" -> {di.ImplementationType}";
-                sb.AppendLine($"- **{di.Kind}** : {di.FileName}:{di.LineNumber} : {di.ServiceType}{impl}");
-            }
-        }
-
-        sb.AppendLine();
-        sb.AppendLine("## 独自DIラッパー候補");
-        sb.AppendLine();
-        if (project.DiWrapperCandidates.Count == 0) {
-            sb.AppendLine("- _(なし)_");
-        } else {
-            foreach (var w in project.DiWrapperCandidates.OrderBy(x => x.FileName).ThenBy(x => x.LineNumber)) {
-                sb.AppendLine($"- **{w.ContainingType}.{w.MethodName}** : {w.FileName}:{w.LineNumber}");
-            }
-        }
-
-        sb.AppendLine();
-        sb.AppendLine("## コードファイル一覧");
-        sb.AppendLine();
-        foreach (var file in project.CodeFiles.OrderBy(x => x.RelativeFilePath)) {
-            sb.AppendLine($"- {NormalizeSlashes(file.RelativeFilePath)}");
-        }
-
-        sb.AppendLine();
-        sb.AppendLine("## 補助ファイル一覧");
-        sb.AppendLine();
-        if (project.NonCodeFiles.Count == 0) {
-            sb.AppendLine("- _(なし)_");
-        } else {
-            foreach (var file in project.NonCodeFiles.OrderBy(x => x.RelativeFilePath)) {
-                sb.AppendLine($"- {NormalizeSlashes(file.RelativeFilePath)}");
-            }
-        }
-
-        sb.AppendLine();
-        sb.AppendLine("---");
-        sb.AppendLine();
-
-        foreach (var file in project.NonCodeFiles.OrderBy(x => x.RelativeFilePath)) {
-            AppendFileContent(sb, file.FilePath, file.RelativeFilePath, file.Content, options);
-        }
-
-        foreach (var file in project.CodeFiles.OrderByDescending(x => x.RiskScore).ThenBy(x => x.RelativeFilePath)) {
-            AppendCodeFileContent(sb, file, options);
-        }
-
-        return sb.ToString();
-    }
-
-    private static void AppendFileContent(StringBuilder sb, string filePath, string relativePath, string content, AnalyzerOptions options) {
-        var masked = ContentMasker.Mask(content, options);
-        var chunks = TextChunker.Split(masked, options.MaxCharsPerChunk);
-
-        for (var i = 0; i < chunks.Count; i++) {
-            var suffix = chunks.Count > 1 ? $" (Part {i + 1}/{chunks.Count})" : "";
-            sb.AppendLine($"## File: {NormalizeSlashes(relativePath)}{suffix}");
-            sb.AppendLine();
-            sb.AppendLine($"```{GetFence(filePath)}");
-            sb.AppendLine(chunks[i].TrimEnd());
-            sb.AppendLine("```");
-            sb.AppendLine();
-            sb.AppendLine("---");
-            sb.AppendLine();
-        }
-    }
-
-    private static string GetFence(string filePath) {
-        return Path.GetExtension(filePath).ToLowerInvariant() switch {
-            ".cs" => "csharp",
-            ".csproj" => "xml",
-            ".props" => "xml",
-            ".targets" => "xml",
-            ".config" => "xml",
-            ".json" => "json",
-            ".md" => "markdown",
-            ".sln" => "text",
-            _ => "text"
-        };
-    }
-
-    private static void WriteMultiMap(StringBuilder sb, Dictionary<string, HashSet<string>> map) {
-        if (map.Count == 0) {
-            sb.AppendLine("- _(なし)_");
-            return;
-        }
-
-        foreach (var pair in map.OrderBy(x => x.Key)) {
-            var values = string.Join(", ", pair.Value.OrderBy(x => x));
-            sb.AppendLine($"- **{pair.Key}** : {values}");
-        }
-    }
-
-    private static string NormalizeSlashes(string path) => path.Replace('\\', '/');
-
-    private static string SanitizeFileName(string name) {
-        foreach (var c in Path.GetInvalidFileNameChars()) {
-            name = name.Replace(c, '_');
-        }
-
-        return name.Replace(' ', '_');
     }
 
     private static string ExportSolutionGraph(SolutionAnalysisResult result, string markdownDirectory) {
-        var sb = new StringBuilder();
+        var builder = new StringBuilder();
+        builder.AppendLine("# ソリューション依存グラフ");
+        builder.AppendLine();
+        builder.AppendLine(DependencyGraphExporter.BuildSolutionProjectGraph(result));
+        builder.AppendLine();
 
-        sb.AppendLine("# ソリューション依存グラフ");
-        sb.AppendLine();
-        sb.AppendLine(DependencyGraphExporter.BuildSolutionProjectGraph(result));
-        sb.AppendLine();
-
-        var path = Path.Combine(markdownDirectory, "00_solution-dependency-graph.md");
-        File.WriteAllText(path, sb.ToString(), new UTF8Encoding(false));
-        return path;
+        return GeneratedTextFileWriter.Write(Path.Combine(markdownDirectory, "00_solution-dependency-graph.md"), builder.ToString());
     }
 
-    private static string BuildProjectNamespaceGraphMarkdown(ProjectAnalysisResult project) {
-        var sb = new StringBuilder();
-
-        sb.AppendLine($"# {project.ProjectName} Namespace Dependency Graph");
-        sb.AppendLine();
-        sb.AppendLine($"- プロジェクト: {NormalizeSlashes(project.RelativeProjectPath)}");
-        sb.AppendLine($"- レイヤー: {project.LayerName ?? "(未判定)"}");
-        sb.AppendLine();
-
-        sb.AppendLine("## Mermaid Graph");
-        sb.AppendLine();
-        sb.AppendLine(DependencyGraphExporter.BuildProjectNamespaceGraph(project));
-
-        return sb.ToString();
+    private static string BuildOutputProfileMarker(AnalyzerOptions options) {
+        var selectedProjects = string.Join("|", options.SelectedProjectPaths.Order(StringComparer.OrdinalIgnoreCase));
+        var profile = string.Join("\n", OutputFormatVersion, options.OutputDetailMode, options.ReviewFullSourceRiskThreshold, options.MaxCharsPerChunk, options.MaskSecrets, options.UseGitIgnore,
+            options.IncludeFormDesignerFiles, options.ProjectExportScope, options.IncludeReferencedProjects, selectedProjects, options.AdditionalReviewRequirements?.Trim() ?? "");
+        return $"<!-- CodeAtlas-Output-Profile: {SnapshotHashService.ComputeSha256(profile)} -->";
     }
 
-    private static string BuildProjectClassGraphMarkdown(ProjectAnalysisResult project) {
-        var sb = new StringBuilder();
-
-        sb.AppendLine($"# {project.ProjectName} Filtered Class Dependency Graph");
-        sb.AppendLine();
-        sb.AppendLine($"- プロジェクト: {NormalizeSlashes(project.RelativeProjectPath)}");
-        sb.AppendLine($"- レイヤー: {project.LayerName ?? "(未判定)"}");
-        sb.AppendLine("- 備考: System / Microsoft / 汎用コレクション等は除外");
-        sb.AppendLine();
-
-        sb.AppendLine("## Mermaid Graph");
-        sb.AppendLine();
-        sb.AppendLine(DependencyGraphExporter.BuildFilteredClassGraph(project));
-
-        return sb.ToString();
-    }
-
-    private static void AppendCodeFileContent(StringBuilder sb, CodeFileAnalysisResult file, AnalyzerOptions options) {
-        var chunks = file.CodeChunks.Count > 0
-            ? file.CodeChunks
-                .Select(x => new CodeFileChunk {
-                    Index = x.Index,
-                    Kind = x.Kind,
-                    Hint = x.Hint,
-                    Content = ContentMasker.Mask(x.Content, options)
-                })
-                .ToList()
-            : [
-                new CodeFileChunk {
-                Index = 1,
-                Kind = "File",
-                Hint = "Whole file",
-                Content = ContentMasker.Mask(file.SourceCode, options)
-            }
-            ];
-
-        for (var i = 0; i < chunks.Count; i++) {
-            var chunk = chunks[i];
-            var suffix = chunks.Count > 1 ? $" (Chunk {i + 1}/{chunks.Count})" : "";
-
-            sb.AppendLine($"## File: {NormalizeSlashes(file.RelativeFilePath)}{suffix}");
-            sb.AppendLine();
-            sb.AppendLine($"- RiskScore: **{file.RiskScore}**");
-
-            if (file.RiskReasons.Count > 0) {
-                sb.AppendLine($"- RiskReasons: {string.Join(" / ", file.RiskReasons)}");
-            }
-
-            sb.AppendLine($"- ChunkKind: {chunk.Kind}");
-            sb.AppendLine($"- ChunkHint: {chunk.Hint}");
-            sb.AppendLine($"- ChunkLength: {chunk.Content.Length}");
-            sb.AppendLine();
-
-            sb.AppendLine($"```{GetFence(file.FilePath)}");
-            sb.AppendLine(chunk.Content.TrimEnd());
-            sb.AppendLine("```");
-            sb.AppendLine();
-            sb.AppendLine("---");
-            sb.AppendLine();
+    private static string SanitizeFileName(string name) {
+        foreach (var character in Path.GetInvalidFileNameChars()) {
+            name = name.Replace(character, '_');
         }
+
+        return name.Replace(' ', '_');
     }
 }

@@ -1,7 +1,7 @@
 ﻿namespace CodeAtlas.Core.Infrastructure;
 
 internal static class TextChunker {
-    public static List<string> Split(string text, int maxChars) {
+    public static List<string> Split(string text, int maxChars, CancellationToken cancellationToken = default) {
         if (maxChars <= 0 || text.Length <= maxChars) {
             return [text];
         }
@@ -10,11 +10,11 @@ internal static class TextChunker {
         var offset = 0;
 
         while (offset < text.Length) {
+            cancellationToken.ThrowIfCancellationRequested();
             var take = Math.Min(maxChars, text.Length - offset);
 
             if (offset + take < text.Length) {
-                var window = text.Substring(offset, take);
-                var cut = window.LastIndexOf('\n');
+                var cut = text.AsSpan(offset, take).LastIndexOf('\n');
                 if (cut > take * 0.6) {
                     result.Add(text.Substring(offset, cut + 1));
                     offset += cut + 1;

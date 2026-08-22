@@ -58,9 +58,9 @@ internal sealed class GitIgnoreMatcher {
 
     private sealed class GitIgnoreRule {
         public bool Negated { get; }
-        private readonly Regex _regex;
+        private readonly Regex? _regex;
         private readonly bool _isDirectoryRule;
-        private readonly string _dir;
+        private readonly string? _directory;
 
         public GitIgnoreRule(string pattern, bool negated) {
             Negated = negated;
@@ -72,7 +72,7 @@ internal sealed class GitIgnoreMatcher {
 
             if (p.EndsWith("/")) {
                 _isDirectoryRule = true;
-                _dir = p.TrimEnd('/');
+                _directory = p.TrimEnd('/');
                 return;
             }
 
@@ -88,11 +88,11 @@ internal sealed class GitIgnoreMatcher {
 
         public bool IsMatch(string relativePath) {
             if (_isDirectoryRule) {
-                return relativePath.StartsWith(_dir + "/", StringComparison.OrdinalIgnoreCase)
-                    || relativePath.Contains("/" + _dir + "/", StringComparison.OrdinalIgnoreCase);
+                return relativePath.StartsWith(_directory + "/", StringComparison.OrdinalIgnoreCase)
+                    || relativePath.Contains("/" + _directory + "/", StringComparison.OrdinalIgnoreCase);
             }
 
-            return _regex.IsMatch(relativePath)
+            return _regex!.IsMatch(relativePath)
                 || _regex.IsMatch(Path.GetFileName(relativePath));
         }
     }

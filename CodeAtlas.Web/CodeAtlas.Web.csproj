@@ -1,0 +1,39 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <RuntimeIdentifiers>win-x64</RuntimeIdentifiers>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\CodeAtlas.Core\CodeAtlas.Core.csproj" />
+    <PackageReference Include="Microsoft.Extensions.Hosting.WindowsServices" Version="8.0.1" />
+  </ItemGroup>
+
+  <Target Name="IncludeWebAssetsInSingleFile" BeforeTargets="_ComputeFilesToBundle" Condition="'$(PublishSingleFile)' == 'true'">
+    <ItemGroup>
+      <ResolvedFileToPublish Update="@(ResolvedFileToPublish)" ExcludeFromSingleFile="false" />
+    </ItemGroup>
+  </Target>
+
+  <Target Name="AddStaticWebAssetsToSingleFile" AfterTargets="PrepareForBundle" Condition="'$(PublishSingleFile)' == 'true'">
+    <ItemGroup>
+      <_StaticWebAssetForBundle Include="$(MSBuildProjectDirectory)\wwwroot\**\*" />
+      <FilesToBundle Include="@(_StaticWebAssetForBundle)">
+        <RelativePath>wwwroot\%(_StaticWebAssetForBundle.RecursiveDir)%(_StaticWebAssetForBundle.Filename)%(_StaticWebAssetForBundle.Extension)</RelativePath>
+      </FilesToBundle>
+    </ItemGroup>
+  </Target>
+
+  <Target Name="RemoveSingleFilePublishSidecars" AfterTargets="Publish" Condition="'$(PublishSingleFile)' == 'true'">
+    <ItemGroup>
+      <_SingleFilePublishSidecar Include="$(PublishDir)**\*" Exclude="$(PublishedSingleFilePath)" />
+      <_SingleFilePublishDirectory Include="$([System.IO.Directory]::GetDirectories('$(PublishDir)'))" />
+    </ItemGroup>
+    <Delete Files="@(_SingleFilePublishSidecar)" />
+    <RemoveDir Directories="@(_SingleFilePublishDirectory)" />
+  </Target>
+
+</Project>
