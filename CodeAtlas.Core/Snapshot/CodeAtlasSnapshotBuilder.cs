@@ -47,8 +47,8 @@ internal static class CodeAtlasSnapshotBuilder {
     private static FileSnapshot BuildFileSnapshot(string filePath, string relativePath, string projectName, string content, bool isCodeFile) {
         var fullPath = Path.GetFullPath(filePath);
         var lastWriteTimeUtc = File.Exists(fullPath)
-            ? File.GetLastWriteTimeUtc(fullPath)
-            : DateTime.MinValue;
+            ? new DateTimeOffset(File.GetLastWriteTimeUtc(fullPath), TimeSpan.Zero)
+            : DateTimeOffset.MinValue;
 
         return new FileSnapshot {
             RelativePath = Normalize(relativePath),

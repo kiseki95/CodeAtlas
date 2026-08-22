@@ -1,4 +1,5 @@
 using System.Text;
+using System.Text.Json;
 using CodeAtlas.Core.Export;
 using CodeAtlas.Core.Models;
 using CodeAtlas.Core.OutputCompression;
@@ -34,11 +35,130 @@ public sealed class OutputCompressionIntegrationTests {
             Assert.Contains(result.GeneratedArtifactPaths, path => Path.GetFileName(path) == "00_compression-dictionary.txt");
             Assert.Contains(result.GeneratedArtifactPaths, path => Path.GetFileName(path) == "00_README_TOKEN_COMPRESSION.md");
             Assert.False((await File.ReadAllBytesAsync(compressedMarkdownPath)).Take(3).SequenceEqual(new byte[] { 0xEF, 0xBB, 0xBF }));
+            var manifestPath = result.GeneratedArtifactPaths.Single(path => Path.GetFileName(path) == "compression-manifest.json");
+            using var manifest = JsonDocument.Parse(await File.ReadAllTextAsync(manifestPath));
+            Assert.Equal(2, manifest.RootElement.GetProperty("SchemaVersion").GetInt32());
+            Assert.True(manifest.RootElement.GetProperty("IsCompressed").GetBoolean());
+            Assert.Equal(1, manifest.RootElement.GetProperty("SourceFileCount").GetInt32());
+            Assert.Equal(result.DictionaryEntryCount, manifest.RootElement.GetProperty("DictionaryEntryCount").GetInt32());
+            Assert.Equal(1, manifest.RootElement.GetProperty("Files").GetArrayLength());
+            Assert.Equal($"{OutputLayout.MarkdownDirectoryName}/sample.md", manifest.RootElement.GetProperty("Files")[0].GetProperty("SourcePath").GetString());
             Assert.Empty(Directory.EnumerateDirectories(root, $".{OutputLayout.CompressedDirectoryName}.*-*", SearchOption.TopDirectoryOnly));
         } finally {
             if (Directory.Exists(root)) {
                 Directory.Delete(root, true);
             }
+        }
+    }
+
+    [Fact]
+    public async Task CompressAsync_WhenDisabledPassesThroughSourcesAndRemovesStaleCompressedOutput() {
+        var root = CreateDirectory();
+        try {
+            var sourcePath = CreateMarkdown(root, "plain.md", "# Plain Markdown");
+            var compressedDirectory = OutputLayout.GetCompressedDirectory(root);
+            Directory.CreateDirectory(compressedDirectory);
+            await File.WriteAllTextAsync(Path.Combine(compressedDirectory, "stale.md"), "stale");
+
+            var result = await new OutputCompressionCoordinator().CompressAsync([sourcePath, sourcePath, Path.Combine(root, "missing.md")], root, new AnalyzerRunRequest { EnableTokenCompression = false });
+
+            Assert.False(result.IsEnabled);
+            Assert.False(result.IsCompressed);
+            Assert.Equal(sourcePath, Assert.Single(result.ArchiveFilePaths));
+            Assert.Empty(result.GeneratedArtifactPaths);
+            Assert.False(Directory.Exists(compressedDirectory));
+        } finally {
+            DeleteDirectory(root);
+        }
+    }
+
+    [Fact]
+    public async Task CompressAsync_WithoutCompressibleRegionsPassesThroughAndReportsSourceCount() {
+        var root = CreateDirectory();
+        try {
+            var sourcePath = CreateMarkdown(root, "plain.md", "# Plain Markdown without fenced code");
+            var compressedDirectory = OutputLayout.GetCompressedDirectory(root);
+            Directory.CreateDirectory(compressedDirectory);
+            await File.WriteAllTextAsync(Path.Combine(compressedDirectory, "stale.md"), "stale");
+
+            var result = await new OutputCompressionCoordinator().CompressAsync([sourcePath], root, new AnalyzerRunRequest { EnableTokenCompression = true });
+
+            Assert.True(result.IsEnabled);
+            Assert.False(result.IsCompressed);
+            Assert.Equal(1, result.SourceFileCount);
+            Assert.Equal(0, result.CSharpBlockCount);
+            Assert.Equal(sourcePath, Assert.Single(result.ArchiveFilePaths));
+            Assert.False(Directory.Exists(compressedDirectory));
+        } finally {
+            DeleteDirectory(root);
+        }
+    }
+
+    [Fact]
+    public async Task CompressAsync_WhenSavingsThresholdIsNotMetKeepsOriginalArtifacts() {
+        var root = CreateDirectory();
+        try {
+            var repeatedSource = string.Join(Environment.NewLine, Enumerable.Range(0, 30).Select(index => $"public sealed class Service{index} {{ Company.Product.Contracts.ISharedDependency dependency; }}"));
+            var sourcePath = CreateMarkdown(root, "threshold.md", $"```csharp{Environment.NewLine}{repeatedSource}{Environment.NewLine}```");
+            var request = new AnalyzerRunRequest {
+                EnableTokenCompression = true,
+                CompressionMinimumOccurrenceCount = 2,
+                CompressionMinimumEntryTokenSavings = 1,
+                CompressionMinimumTotalTokenSavings = int.MaxValue,
+                CompressionMinimumSavingsRatio = 1
+            };
+
+            var result = await new OutputCompressionCoordinator().CompressAsync([sourcePath], root, request);
+
+            Assert.True(result.IsEnabled);
+            Assert.False(result.IsCompressed);
+            Assert.True(result.CandidateCount > 0);
+            Assert.Equal(sourcePath, Assert.Single(result.ArchiveFilePaths));
+            Assert.Empty(result.GeneratedArtifactPaths);
+            Assert.False(Directory.Exists(OutputLayout.GetCompressedDirectory(root)));
+        } finally {
+            DeleteDirectory(root);
+        }
+    }
+
+    [Fact]
+    public async Task CompressAsync_WhenCanceledPreservesPreviousCompressedArtifacts() {
+        var root = CreateDirectory();
+        try {
+            var sourcePath = CreateMarkdown(root, "cancel.md", "```csharp\nnamespace Company.Product; public class Api { }\n```");
+            var compressedDirectory = OutputLayout.GetCompressedDirectory(root);
+            Directory.CreateDirectory(compressedDirectory);
+            var previousPath = Path.Combine(compressedDirectory, "previous.md");
+            await File.WriteAllTextAsync(previousPath, "previous");
+            using var cancellation = new CancellationTokenSource();
+            cancellation.Cancel();
+
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => new OutputCompressionCoordinator().CompressAsync([sourcePath], root, new AnalyzerRunRequest { EnableTokenCompression = true }, cancellation.Token));
+
+            Assert.Equal("previous", await File.ReadAllTextAsync(previousPath));
+            Assert.Empty(Directory.EnumerateDirectories(root, $".{OutputLayout.CompressedDirectoryName}.staging-*", SearchOption.TopDirectoryOnly));
+        } finally {
+            DeleteDirectory(root);
+        }
+    }
+
+    private static string CreateMarkdown(string root, string fileName, string content) {
+        var markdownDirectory = OutputLayout.GetMarkdownDirectory(root);
+        Directory.CreateDirectory(markdownDirectory);
+        var path = Path.Combine(markdownDirectory, fileName);
+        File.WriteAllText(path, content, new UTF8Encoding(false));
+        return path;
+    }
+
+    private static string CreateDirectory() {
+        var path = Path.Combine(Path.GetTempPath(), "CodeAtlas.Tests", Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(path);
+        return path;
+    }
+
+    private static void DeleteDirectory(string path) {
+        if (Directory.Exists(path)) {
+            Directory.Delete(path, true);
         }
     }
 }

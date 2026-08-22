@@ -4,6 +4,42 @@ namespace CodeAtlas.Core.Tests.Export;
 
 public sealed class GeneratedOutputStagingTests {
     [Fact]
+    public void Write_AtomicallyOverwritesUtf8FileWithoutBomOrTemporaryArtifacts() {
+        var root = CreateDirectory();
+        try {
+            var path = Path.Combine(root, "result.md");
+            File.WriteAllText(path, "old");
+
+            var resultPath = GeneratedTextFileWriter.Write(path, "新しい成果物");
+
+            Assert.Equal(path, resultPath);
+            Assert.Equal("新しい成果物", File.ReadAllText(path));
+            Assert.False(File.ReadAllBytes(path).Take(3).SequenceEqual(new byte[] { 0xEF, 0xBB, 0xBF }));
+            Assert.Empty(Directory.EnumerateFiles(root, "*.tmp", SearchOption.TopDirectoryOnly));
+        } finally {
+            DeleteDirectory(root);
+        }
+    }
+
+    [Fact]
+    public async Task WriteAsync_StringContentHonorsCancellationAndPreservesExistingFile() {
+        var root = CreateDirectory();
+        try {
+            var path = Path.Combine(root, "result.md");
+            await File.WriteAllTextAsync(path, "old");
+            using var cancellation = new CancellationTokenSource();
+            cancellation.Cancel();
+
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => GeneratedTextFileWriter.WriteAsync(path, "new", cancellation.Token));
+
+            Assert.Equal("old", await File.ReadAllTextAsync(path));
+            Assert.Empty(Directory.EnumerateFiles(root, "*.tmp", SearchOption.TopDirectoryOnly));
+        } finally {
+            DeleteDirectory(root);
+        }
+    }
+
+    [Fact]
     public void Publish_ReplacesExistingDirectoryWithoutLeavingBackupOrStagingDirectories() {
         var root = Path.Combine(Path.GetTempPath(), "CodeAtlas.Tests", Guid.NewGuid().ToString("N"));
         var targetDirectory = Path.Combine(root, "markdown");
@@ -44,6 +80,18 @@ public sealed class GeneratedOutputStagingTests {
             Assert.Empty(Directory.EnumerateFiles(root, "*.tmp", SearchOption.TopDirectoryOnly));
         } finally {
             Directory.Delete(root, true);
+        }
+    }
+
+    private static string CreateDirectory() {
+        var path = Path.Combine(Path.GetTempPath(), "CodeAtlas.Tests", Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(path);
+        return path;
+    }
+
+    private static void DeleteDirectory(string path) {
+        if (Directory.Exists(path)) {
+            Directory.Delete(path, true);
         }
     }
 }
