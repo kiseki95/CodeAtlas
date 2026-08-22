@@ -1,4 +1,5 @@
 using System.Text.Json;
+using CodeAtlas.Core.Export;
 using CodeAtlas.Core.Models;
 
 namespace CodeAtlas.Core.Snapshot;
@@ -8,17 +9,14 @@ internal static class CodeAtlasSnapshotStore {
         WriteIndented = true
     };
 
-    public static string GetMetadataDirectory(string outputRootDirectory)
-        => Path.Combine(outputRootDirectory, "metadata");
+    public static string GetMetadataDirectory(string outputRootDirectory) => OutputLayout.GetMetadataDirectory(outputRootDirectory);
 
-    public static string GetSnapshotsDirectory(string outputRootDirectory)
-        => Path.Combine(GetMetadataDirectory(outputRootDirectory), "snapshots");
+    public static string GetSnapshotsDirectory(string outputRootDirectory) => Path.Combine(GetMetadataDirectory(outputRootDirectory), OutputLayout.SnapshotHistoryDirectoryName);
 
-    public static string GetLatestSnapshotPath(string outputRootDirectory)
-        => Path.Combine(GetMetadataDirectory(outputRootDirectory), "CodeAtlas.snapshot.latest.json");
+    public static string GetLatestSnapshotPath(string outputRootDirectory) => OutputLayout.GetLatestSnapshotPath(outputRootDirectory);
 
     public static Task<CodeAtlasSnapshot?> TryLoadLatestAsync(string outputRootDirectory, CancellationToken cancellationToken = default) {
-        return TryLoadAsync(GetLatestSnapshotPath(outputRootDirectory), cancellationToken);
+        return TryLoadAsync(OutputLayout.ResolveLatestSnapshotPath(outputRootDirectory), cancellationToken);
     }
 
     public static async Task<CodeAtlasSnapshot?> TryLoadAsync(string? snapshotPath, CancellationToken cancellationToken = default) {

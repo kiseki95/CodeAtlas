@@ -10,7 +10,7 @@ CodeAtlas.WebをWindowsサービスとしてインストールする、Windows x
 dotnet build CodeAtlas.Installer/CodeAtlas.Installer.wixproj -c Release
 ```
 
-`CodeAtlas.Web`の自己完結型単一EXE発行もビルド内で実行されます。MSIは`CodeAtlas.Installer/bin/Release/CodeAtlas.msi`へ出力されます。
+`CodeAtlas.Web`の自己完結型単一EXE発行もビルド内で実行されます。MSIは`CodeAtlas.Installer/publish/CodeAtlas.msi`へ出力されます。
 
 ## インストール内容
 

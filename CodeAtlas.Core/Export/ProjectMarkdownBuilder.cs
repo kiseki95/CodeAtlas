@@ -279,7 +279,7 @@ internal static class ProjectMarkdownBuilder {
     private static void AppendContentReference(TextWriter builder, string relativeFilePath, CodeFileAnalysisResult? file) {
         builder.AppendLine($"## File: {MarkdownFormatting.NormalizePath(relativeFilePath)}");
         builder.AppendLine();
-        builder.AppendLine("- Detail: Full content is in diff-review/02_changed-content.md");
+        builder.AppendLine($"- Detail: Full content is in {OutputLayout.DiffReviewDirectoryName}/02_changed-content.md");
         if (file is not null) {
             AppendRisk(builder, file);
             builder.AppendLine($"- ContentHash: {GetShortHash(file.SourceCode)}");

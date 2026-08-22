@@ -16,7 +16,7 @@ var additionalReviewRequirements = args.Length >= 3 && !string.IsNullOrWhiteSpac
 var modeText = args.Length >= 4 ? args[3] : "auto";
 var detailText = args.Length >= 5 ? args[4] : "full";
 
-var latestSnapshotPath = Path.Combine(Path.GetFullPath(outputDirectory), "metadata", "CodeAtlas.snapshot.latest.json");
+var latestSnapshotPath = CodeAtlas.Core.Export.OutputLayout.ResolveLatestSnapshotPath(Path.GetFullPath(outputDirectory));
 
 var snapshotDiffMode = modeText.ToLowerInvariant() switch {
     "full" => SnapshotDiffMode.None,

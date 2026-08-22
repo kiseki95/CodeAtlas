@@ -13,5 +13,5 @@ internal sealed class AutomaticSnapshotDiffPolicy {
         return File.Exists(latestSnapshotPath) ? SnapshotDiffMode.AgainstPreviousOutput : SnapshotDiffMode.None;
     }
 
-    public string GetLatestSnapshotPath(string outputDirectory) => Path.Combine(Path.GetFullPath(outputDirectory), "metadata", "CodeAtlas.snapshot.latest.json");
+    public string GetLatestSnapshotPath(string outputDirectory) => CodeAtlas.Core.Export.OutputLayout.ResolveLatestSnapshotPath(Path.GetFullPath(outputDirectory));
 }

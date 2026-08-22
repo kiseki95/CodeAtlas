@@ -1,4 +1,5 @@
 using System.Text;
+using CodeAtlas.Core.Export;
 using CodeAtlas.Core.Models;
 using CodeAtlas.Core.OutputCompression;
 
@@ -8,7 +9,7 @@ public sealed class OutputCompressionIntegrationTests {
     [Fact]
     public async Task CompressAsync_PublishesCompleteCompressedPackageThroughStaging() {
         var root = Path.Combine(Path.GetTempPath(), "CodeAtlas.Tests", Guid.NewGuid().ToString("N"));
-        var markdownDirectory = Path.Combine(root, "markdown");
+        var markdownDirectory = OutputLayout.GetMarkdownDirectory(root);
         Directory.CreateDirectory(markdownDirectory);
         var sourcePath = Path.Combine(markdownDirectory, "sample.md");
         var repeatedSource = string.Join(Environment.NewLine, Enumerable.Range(0, 80).Select(index => $"public sealed class RepeatedService{index} {{ private readonly Company.Product.Contracts.IRepeatedDependency dependency; }}"));
@@ -33,7 +34,7 @@ public sealed class OutputCompressionIntegrationTests {
             Assert.Contains(result.GeneratedArtifactPaths, path => Path.GetFileName(path) == "00_compression-dictionary.txt");
             Assert.Contains(result.GeneratedArtifactPaths, path => Path.GetFileName(path) == "00_README_TOKEN_COMPRESSION.md");
             Assert.False((await File.ReadAllBytesAsync(compressedMarkdownPath)).Take(3).SequenceEqual(new byte[] { 0xEF, 0xBB, 0xBF }));
-            Assert.Empty(Directory.EnumerateDirectories(root, ".compressed.*-*", SearchOption.TopDirectoryOnly));
+            Assert.Empty(Directory.EnumerateDirectories(root, $".{OutputLayout.CompressedDirectoryName}.*-*", SearchOption.TopDirectoryOnly));
         } finally {
             if (Directory.Exists(root)) {
                 Directory.Delete(root, true);

@@ -139,7 +139,7 @@ public sealed class ReviewOptimizedMarkdownTests {
 
         var markdown = ProjectMarkdownBuilder.Build(project, CreateOptions(MarkdownDetailMode.ReviewOptimized), ReviewExportContext.Create(diff, true));
 
-        Assert.Contains("Full content is in diff-review/02_changed-content.md", markdown);
+        Assert.Contains($"Full content is in {OutputLayout.DiffReviewDirectoryName}/02_changed-content.md", markdown);
         Assert.DoesNotContain("CHANGED_BODY_MARKER", markdown);
     }
 

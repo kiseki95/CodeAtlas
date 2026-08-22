@@ -6,6 +6,7 @@
     <InstallerPlatform>x64</InstallerPlatform>
     <Cultures>ja-JP</Cultures>
     <DebugType>none</DebugType>
+    <OutputPath>$(MSBuildThisFileDirectory)publish\</OutputPath>
     <PublishDirectory>$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)..\CodeAtlas.Web\bin\$(Configuration)\net8.0\win-x64\publish\'))</PublishDirectory>
     <DefineConstants>PublishDirectory=$(PublishDirectory);$(DefineConstants)</DefineConstants>
   </PropertyGroup>

@@ -332,7 +332,7 @@
             _recentSolutions.Remember(_model.SolutionPath);
             await SavePreferencesAsync();
 
-            var snapshotPath = Path.Combine(Path.GetFullPath(_model.OutputDirectory), "metadata", "CodeAtlas.snapshot.latest.json");
+            var snapshotPath = CodeAtlas.Core.Export.OutputLayout.ResolveLatestSnapshotPath(Path.GetFullPath(_model.OutputDirectory));
             var diffMode = File.Exists(snapshotPath) ? SnapshotDiffMode.AgainstPreviousOutput : SnapshotDiffMode.None;
             AddLog(diffMode == SnapshotDiffMode.None
                 ? "前回スナップショットがないため、通常出力を実行します。"

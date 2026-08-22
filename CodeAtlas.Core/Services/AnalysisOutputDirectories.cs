@@ -6,6 +6,7 @@ internal sealed record AnalysisOutputDirectories(string Root, string Markdown, s
     public static AnalysisOutputDirectories Create(string outputDirectory) {
         var root = Path.GetFullPath(outputDirectory);
         GeneratedFileCleaner.DeleteDirectory(Path.Combine(root, "review-packages"));
+        OutputLayout.MigrateLegacyDirectories(root);
         var directories = new AnalysisOutputDirectories(
             root,
             OutputLayout.GetMarkdownDirectory(root),

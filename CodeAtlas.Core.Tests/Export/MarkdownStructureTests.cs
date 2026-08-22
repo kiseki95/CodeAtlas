@@ -121,7 +121,7 @@ public sealed class MarkdownStructureTests {
             await Assert.ThrowsAnyAsync<OperationCanceledException>(() => MarkdownExporter.ExportAsync(result, outputDirectory, CreateReviewOptions(), ReviewExportContext.Create(null, false), cancellation.Token));
 
             Assert.Equal("previous output", await File.ReadAllTextAsync(previousPath));
-            Assert.Empty(Directory.EnumerateDirectories(outputDirectory, ".markdown.staging-*", SearchOption.TopDirectoryOnly));
+            Assert.Empty(Directory.EnumerateDirectories(outputDirectory, $".{OutputLayout.MarkdownDirectoryName}.staging-*", SearchOption.TopDirectoryOnly));
         } finally {
             DeleteOutputDirectory(outputDirectory);
         }

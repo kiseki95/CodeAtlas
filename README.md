@@ -101,10 +101,11 @@ Generates documentation including:
 # Example Output / 出力例
 
     analysis/
-     ├ markdown/
-     ├ compressed/
-     ├ metadata/
-     └ archives/
+     ├ 01_通常Markdown/
+     ├ 02_差分レビュー/
+     ├ 03_圧縮Markdown/
+     ├ 04_解析情報/
+     └ 05_ZIPアーカイブ/
 
 ------------------------------------------------------------------------
 
