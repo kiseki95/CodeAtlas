@@ -39,17 +39,31 @@ public sealed class ZipArchiveExporterTests {
             File.WriteAllText(internalPath, "internal-content");
             File.WriteAllText(externalPath, "external-content");
 
-            var zipPath = ZipArchiveExporter.Export(Path.Combine(root, "Sample.sln"), root, ZipOutputMode.SingleArchive, [internalPath, internalPath, externalPath, Path.Combine(root, "missing.md"), ""]);
+            string[] filesToArchive = [internalPath, internalPath, externalPath, Path.Combine(root, "missing.md"), ""];
+            var zipPath = ZipArchiveExporter.Export(Path.Combine(root, "Sample.sln"), root, ZipOutputMode.SingleArchive, filesToArchive);
 
             Assert.NotNull(zipPath);
             using var archive = ZipFile.OpenRead(zipPath);
             Assert.Equal(2, archive.Entries.Count);
-            Assert.Equal([$"{OutputLayout.MarkdownDirectoryName}/result.md", "external.txt"], archive.Entries.Select(entry => entry.FullName).Order(StringComparer.Ordinal));
-            Assert.Equal("internal-content", ReadEntry(archive, $"{OutputLayout.MarkdownDirectoryName}/result.md"));
+            Assert.Equal([$"{OutputLayout.GetRelativeMarkdownDirectory()}/result.md", "external.txt"], archive.Entries.Select(entry => entry.FullName).Order(StringComparer.Ordinal));
+            Assert.Equal("internal-content", ReadEntry(archive, $"{OutputLayout.GetRelativeMarkdownDirectory()}/result.md"));
             Assert.Equal("external-content", ReadEntry(archive, "external.txt"));
         } finally {
             DeleteDirectory(root);
             DeleteDirectory(externalRoot);
+        }
+    }
+
+    [Fact]
+    public void CreateTemporaryArchivePath_UsesArchiveDirectorySoAccessRulesAreInheritedFromOutput() {
+        var archivesDirectory = Path.Combine(CreateDirectory(), OutputLayout.ArchivesDirectoryName);
+        try {
+            var temporaryPath = ZipArchiveExporter.CreateTemporaryArchivePath(archivesDirectory);
+
+            Assert.Equal(Path.GetFullPath(archivesDirectory), Path.GetDirectoryName(Path.GetFullPath(temporaryPath)));
+            Assert.EndsWith(".zip.tmp", temporaryPath, StringComparison.OrdinalIgnoreCase);
+        } finally {
+            DeleteDirectory(Path.GetDirectoryName(archivesDirectory)!);
         }
     }
 

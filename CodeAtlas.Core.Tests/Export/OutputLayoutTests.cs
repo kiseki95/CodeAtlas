@@ -5,12 +5,12 @@ namespace CodeAtlas.Core.Tests.Export;
 
 public sealed class OutputLayoutTests {
     [Fact]
-    public void DirectoryNames_AreOrderedAndUnderstandableInJapanese() {
-        Assert.Equal("01_通常Markdown", OutputLayout.MarkdownDirectoryName);
-        Assert.Equal("02_差分レビュー", OutputLayout.DiffReviewDirectoryName);
-        Assert.Equal("03_圧縮Markdown", OutputLayout.CompressedDirectoryName);
-        Assert.Equal("04_解析情報", OutputLayout.MetadataDirectoryName);
-        Assert.Equal("05_ZIPアーカイブ", OutputLayout.ArchivesDirectoryName);
+    public void DirectoryNames_ArePurposeBasedAndDoNotDependOnGenerationOrder() {
+        Assert.Equal("AIレビュー用", OutputLayout.ReviewDirectoryName);
+        Assert.Equal("全体解析", OutputLayout.MarkdownDirectoryName);
+        Assert.Equal("変更差分", OutputLayout.DiffReviewDirectoryName);
+        Assert.Equal("解析管理データ", OutputLayout.MetadataDirectoryName);
+        Assert.Equal("ZIPアーカイブ", OutputLayout.ArchivesDirectoryName);
         Assert.Equal("スナップショット履歴", OutputLayout.SnapshotHistoryDirectoryName);
     }
 
@@ -19,9 +19,9 @@ public sealed class OutputLayoutTests {
         var root = CreateOutputDirectory();
         try {
             var legacyDirectories = new Dictionary<string, string> {
-                ["markdown"] = OutputLayout.MarkdownDirectoryName,
-                ["diff-review"] = OutputLayout.DiffReviewDirectoryName,
-                ["compressed"] = OutputLayout.CompressedDirectoryName,
+                ["markdown"] = Path.Combine(OutputLayout.ReviewDirectoryName, OutputLayout.MarkdownDirectoryName),
+                ["diff-review"] = Path.Combine(OutputLayout.ReviewDirectoryName, OutputLayout.DiffReviewDirectoryName),
+                ["compressed"] = OutputLayout.ReviewDirectoryName,
                 ["metadata"] = OutputLayout.MetadataDirectoryName,
                 ["archives"] = OutputLayout.ArchivesDirectoryName
             };
@@ -44,6 +44,45 @@ public sealed class OutputLayoutTests {
             }
 
             Assert.True(File.Exists(Path.Combine(root, OutputLayout.MetadataDirectoryName, OutputLayout.SnapshotHistoryDirectoryName, "history.json")));
+        } finally {
+            DeleteOutputDirectory(root);
+        }
+    }
+
+    [Fact]
+    public void Create_OnlyCreatesAlwaysRequiredManagementDirectory() {
+        var root = CreateOutputDirectory();
+        try {
+            AnalysisOutputDirectories.Create(root);
+
+            Assert.True(Directory.Exists(root));
+            Assert.True(Directory.Exists(OutputLayout.GetMetadataDirectory(root)));
+            Assert.False(Directory.Exists(OutputLayout.GetReviewDirectory(root)));
+            Assert.False(Directory.Exists(OutputLayout.GetArchivesDirectory(root)));
+        } finally {
+            DeleteOutputDirectory(root);
+        }
+    }
+
+    [Fact]
+    public void Create_MigratesNumberedCompressedHierarchyToPurposeBasedHierarchy() {
+        var root = CreateOutputDirectory();
+        try {
+            var legacyCompressedDirectory = Path.Combine(root, "03_圧縮Markdown");
+            var legacyMarkdownDirectory = Path.Combine(legacyCompressedDirectory, "01_通常Markdown");
+            var legacyDiffDirectory = Path.Combine(legacyCompressedDirectory, "02_差分レビュー");
+            Directory.CreateDirectory(legacyMarkdownDirectory);
+            Directory.CreateDirectory(legacyDiffDirectory);
+            File.WriteAllText(Path.Combine(legacyMarkdownDirectory, "solution.md"), "solution");
+            File.WriteAllText(Path.Combine(legacyDiffDirectory, "changes.md"), "changes");
+            File.WriteAllText(Path.Combine(legacyCompressedDirectory, OutputLayout.CompressionManifestFileName), "{}");
+
+            AnalysisOutputDirectories.Create(root);
+
+            Assert.False(Directory.Exists(legacyCompressedDirectory));
+            Assert.Equal("solution", File.ReadAllText(Path.Combine(OutputLayout.GetMarkdownDirectory(root), "solution.md")));
+            Assert.Equal("changes", File.ReadAllText(Path.Combine(OutputLayout.GetDiffReviewDirectory(root), "changes.md")));
+            Assert.True(OutputLayout.HasCompressionArtifacts(root));
         } finally {
             DeleteOutputDirectory(root);
         }

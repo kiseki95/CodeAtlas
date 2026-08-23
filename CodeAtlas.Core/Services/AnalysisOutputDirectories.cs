@@ -24,8 +24,6 @@ internal sealed record AnalysisOutputDirectories(string Root, string Markdown, s
 
     private IEnumerable<string> RequiredDirectories => [
         Root,
-        Markdown,
-        Archives,
         Metadata
     ];
 }

@@ -15,6 +15,7 @@ builder.Services.AddScoped<AnalyzerApplicationService>();
 builder.Services.AddSingleton<LocalPathBrowserService>();
 builder.Services.AddSingleton<SolutionProjectCatalog>();
 builder.Services.AddSingleton<UserPreferencesService>();
+builder.Services.AddSingleton<OutputDirectoryOpener>();
 
 var app = builder.Build();
 

@@ -28,14 +28,6 @@ internal static class MsBuildRegistration {
     }
 
     private static void RegisterCore(IAnalysisLogger? logger) {
-        var visualStudioInstance = MSBuildLocator.QueryVisualStudioInstances().Where(instance => instance.DiscoveryType != DiscoveryType.DotNetSdk).OrderByDescending(instance => instance.Version).FirstOrDefault();
-
-        if (visualStudioInstance is not null) {
-            logger?.Info($"MSBuild: {visualStudioInstance.MSBuildPath}");
-            MSBuildLocator.RegisterInstance(visualStudioInstance);
-            return;
-        }
-
         var visualStudioMsBuildPath = FindVisualStudioMsBuildPath();
         if (visualStudioMsBuildPath is not null) {
             logger?.Info($"MSBuild: {visualStudioMsBuildPath}");
@@ -50,7 +42,23 @@ internal static class MsBuildRegistration {
             return;
         }
 
+        var visualStudioInstance = FindVisualStudioInstance(logger);
+        if (visualStudioInstance is not null) {
+            logger?.Info($"MSBuild: {visualStudioInstance.MSBuildPath}");
+            MSBuildLocator.RegisterInstance(visualStudioInstance);
+            return;
+        }
+
         throw new InvalidOperationException("MSBuild を検出できませんでした。Visual Studio / Build Tools / .NET SDK の状態を確認してください。");
+    }
+
+    private static VisualStudioInstance? FindVisualStudioInstance(IAnalysisLogger? logger) {
+        try {
+            return MSBuildLocator.QueryVisualStudioInstances().Where(instance => instance.DiscoveryType != DiscoveryType.DotNetSdk).OrderByDescending(instance => instance.Version).FirstOrDefault();
+        } catch (DllNotFoundException exception) {
+            logger?.Warn($"MSBuild Locator の自動探索を利用できませんでした。直接探索へ切り替えます: {exception.Message}");
+            return null;
+        }
     }
 
     private static string? FindVisualStudioMsBuildPath() {
@@ -84,14 +92,20 @@ internal static class MsBuildRegistration {
             .FirstOrDefault(path => path is not null);
     }
 
-    private static string? FindLatestSdkPath(string dotnetRoot) {
+    internal static string? FindLatestSdkPath(string dotnetRoot) {
         var sdkRoot = Path.Combine(dotnetRoot, "sdk");
         if (!Directory.Exists(sdkRoot)) {
             return null;
         }
 
         return Directory.GetDirectories(sdkRoot)
-            .OrderByDescending(Path.GetFileName, StringComparer.OrdinalIgnoreCase)
+            .OrderByDescending(GetSdkVersion)
+            .ThenByDescending(Path.GetFileName, StringComparer.OrdinalIgnoreCase)
             .FirstOrDefault(directory => File.Exists(Path.Combine(directory, "MSBuild.dll")));
+    }
+
+    private static Version GetSdkVersion(string sdkPath) {
+        var versionText = Path.GetFileName(sdkPath).Split('-', 2)[0];
+        return Version.TryParse(versionText, out var version) ? version : new Version();
     }
 }

@@ -28,21 +28,22 @@ internal sealed class OutputCompressionCoordinator {
         _publisher = new CompressedOutputPublisher();
     }
 
-    public async Task<OutputCompressionResult> CompressAsync(IReadOnlyCollection<string> generatedFilePaths, string outputRootDirectory, AnalyzerRunRequest request, CancellationToken cancellationToken = default) {
+    public async Task<OutputCompressionResult> CompressAsync(IReadOnlyCollection<string> generatedFilePaths, string outputRootDirectory, AnalyzerRunRequest request,
+        CancellationToken cancellationToken = default) {
         var sourcePaths = CompressionInputBuilder.SelectSourcePaths(generatedFilePaths);
         var compressedDirectory = OutputLayout.GetCompressedDirectory(outputRootDirectory);
         var tokenizationProfile = OpenAiTokenizationProfile.Resolve(request.TargetModel);
 
         if (!request.EnableTokenCompression) {
-            CompressionDirectoryCleaner.TryDelete(compressedDirectory);
+            DeleteCompressionArtifacts(compressedDirectory);
             return OutputCompressionResultFactory.PassThrough(isEnabled: false, sourcePaths, tokenizationProfile);
         }
 
         try {
-            var input = await _inputBuilder.BuildAsync(sourcePaths, outputRootDirectory, cancellationToken);
+            var input = await _inputBuilder.BuildAsync(sourcePaths, compressedDirectory, cancellationToken);
 
             if (input.Documents.Count == 0) {
-                CompressionDirectoryCleaner.TryDelete(compressedDirectory);
+                DeleteCompressionArtifacts(compressedDirectory);
                 return OutputCompressionResultFactory.PassThrough(isEnabled: true, sourcePaths, tokenizationProfile, input.SourceFiles.Count);
             }
 
@@ -52,7 +53,7 @@ internal sealed class OutputCompressionCoordinator {
             var compressionResult = _compressor.Compress(input.Documents, input.Candidates, tokenCounter, CreateCompressionOptions(request));
 
             if (!compressionResult.IsCompressed) {
-                CompressionDirectoryCleaner.TryDelete(compressedDirectory);
+                DeleteCompressionArtifacts(compressedDirectory);
                 return OutputCompressionResultFactory.NotCompressed(input, sourcePaths, compressionResult.Statistics, tokenizationProfile);
             }
 
@@ -66,7 +67,19 @@ internal sealed class OutputCompressionCoordinator {
         } catch (OperationCanceledException) {
             throw;
         } catch (Exception ex) {
+            DeleteCompressionArtifacts(compressedDirectory);
             return OutputCompressionResultFactory.Failure(sourcePaths, ex, tokenizationProfile);
+        }
+    }
+
+    private static void DeleteCompressionArtifacts(string reviewDirectory) {
+        var artifactNames = new[] { "00_README_TOKEN_COMPRESSION.md", "00_compression-dictionary.txt", OutputLayout.CompressionManifestFileName };
+        foreach (var artifactName in artifactNames) {
+            try {
+                File.Delete(Path.Combine(reviewDirectory, artifactName));
+            } catch (IOException) {
+            } catch (UnauthorizedAccessException) {
+            }
         }
     }
 

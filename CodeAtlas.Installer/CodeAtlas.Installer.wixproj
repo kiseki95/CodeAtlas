@@ -3,7 +3,7 @@
   <PropertyGroup>
     <OutputType>Package</OutputType>
     <OutputName>CodeAtlas</OutputName>
-    <InstallerProductVersion>1.0.2</InstallerProductVersion>
+    <InstallerProductVersion>1.0.6</InstallerProductVersion>
     <InstallerPlatform>x64</InstallerPlatform>
     <Cultures>ja-JP</Cultures>
     <DebugType>none</DebugType>
