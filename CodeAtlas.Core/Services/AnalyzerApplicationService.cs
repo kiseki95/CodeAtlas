@@ -49,11 +49,6 @@ public sealed class AnalyzerApplicationService {
 
         CompressionResultLogger.Log(logger, compression, directories.Compressed);
 
-        if (compression.IsCompressed) {
-            GeneratedFileCleaner.DeleteDirectory(directories.Markdown);
-            GeneratedFileCleaner.DeleteDirectory(directories.DiffReview);
-        }
-
         var filesToArchive = compression.ArchiveFilePaths
             .Concat(outputPreparation.ExportedMetadataPaths)
             .Distinct(StringComparer.OrdinalIgnoreCase)

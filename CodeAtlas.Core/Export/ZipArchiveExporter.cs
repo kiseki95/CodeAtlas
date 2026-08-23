@@ -31,8 +31,7 @@ internal static class ZipArchiveExporter {
         var timestamp = DateTime.Now.ToString("yyyyMMdd-HHmmss");
         var zipFileName = $"{solutionName}.review.{timestamp}.zip";
         var finalZipPath = Path.Combine(archivesDirectory, zipFileName);
-
-        var tempZipPath = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".zip");
+        var tempZipPath = CreateTemporaryArchivePath(archivesDirectory);
 
         try {
             var normalizedOutputRoot = Path.GetFullPath(outputRootDirectory)
@@ -70,4 +69,6 @@ internal static class ZipArchiveExporter {
             }
         }
     }
+
+    internal static string CreateTemporaryArchivePath(string archivesDirectory) => Path.Combine(archivesDirectory, $".{Guid.NewGuid():N}.zip.tmp");
 }

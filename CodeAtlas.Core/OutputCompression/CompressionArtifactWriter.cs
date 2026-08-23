@@ -1,5 +1,6 @@
 using System.Text;
 using System.Text.Json;
+using CodeAtlas.Core.Export;
 using TokenAwareDictionaryCompression.Planning;
 
 namespace CodeAtlas.Core.OutputCompression;
@@ -57,7 +58,7 @@ internal static class CompressionArtifactWriter {
     }
 
     public static async Task<string> WriteManifestAsync(string compressedDirectory, OutputCompressionManifest manifest, CancellationToken cancellationToken) {
-        var path = Path.Combine(compressedDirectory, "compression-manifest.json");
+        var path = Path.Combine(compressedDirectory, OutputLayout.CompressionManifestFileName);
 
         await using var stream = new FileStream(path, FileMode.Create, FileAccess.Write, FileShare.None, bufferSize: 81920, useAsync: true);
 

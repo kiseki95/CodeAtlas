@@ -2,6 +2,7 @@ using System.IO.Compression;
 using System.Text.Json;
 using CodeAtlas.Core.Export;
 using CodeAtlas.Core.Models;
+using CodeAtlas.Core.OutputCompression;
 using CodeAtlas.Core.Services;
 using CodeAtlas.Core.Snapshot;
 
@@ -66,8 +67,8 @@ public sealed class ArtifactPipelineIntegrationTests {
             Assert.StartsWith(OutputLayout.GetArchivesDirectory(root), zipPath, StringComparison.OrdinalIgnoreCase);
             using var archive = ZipFile.OpenRead(zipPath);
             var entryNames = archive.Entries.Select(entry => entry.FullName).ToArray();
-            Assert.Contains(entryNames, name => name.StartsWith(OutputLayout.MarkdownDirectoryName + "/", StringComparison.Ordinal));
-            Assert.Contains(entryNames, name => name.StartsWith(OutputLayout.DiffReviewDirectoryName + "/", StringComparison.Ordinal));
+            Assert.Contains(entryNames, name => name.StartsWith(OutputLayout.GetRelativeMarkdownDirectory() + "/", StringComparison.Ordinal));
+            Assert.Contains(entryNames, name => name.StartsWith(OutputLayout.GetRelativeDiffReviewDirectory() + "/", StringComparison.Ordinal));
             Assert.Contains(entryNames, name => name.StartsWith(OutputLayout.MetadataDirectoryName + "/", StringComparison.Ordinal));
             Assert.Equal(entryNames.Distinct(StringComparer.OrdinalIgnoreCase).Count(), entryNames.Length);
 
@@ -86,7 +87,8 @@ public sealed class ArtifactPipelineIntegrationTests {
             request.RequireBaselineSnapshot = true;
             var coordinator = new AnalysisOutputCoordinator();
 
-            await Assert.ThrowsAsync<InvalidOperationException>(() => coordinator.PrepareAsync(request, CreateAnalysisResult(root, "var version = 1;", true, false), AnalyzerOptionsFactory.Create(request), root));
+            var analysis = CreateAnalysisResult(root, "var version = 1;", true, false);
+            await Assert.ThrowsAsync<InvalidOperationException>(() => coordinator.PrepareAsync(request, analysis, AnalyzerOptionsFactory.Create(request), root));
 
             Assert.False(Directory.Exists(OutputLayout.GetDiffReviewDirectory(root)));
             Assert.False(Directory.Exists(OutputLayout.GetMetadataDirectory(root)));
@@ -111,6 +113,35 @@ public sealed class ArtifactPipelineIntegrationTests {
             Assert.Equal(8, preparation.ExportedMarkdownPaths.Count);
             Assert.Equal(4, preparation.ExportedMarkdownPaths.Count(path => path.StartsWith(OutputLayout.GetDiffReviewDirectory(root), StringComparison.OrdinalIgnoreCase)));
             Assert.Equal(4, preparation.ExportedMarkdownPaths.Count(path => path.StartsWith(OutputLayout.GetMarkdownDirectory(root), StringComparison.OrdinalIgnoreCase)));
+        } finally {
+            DeleteDirectory(root);
+        }
+    }
+
+    [Fact]
+    public async Task DiffRun_AfterCompressedOutputRegeneratesFullMarkdownWhenCompressionIsDisabled() {
+        var root = CreateDirectory();
+        try {
+            var coordinator = new AnalysisOutputCoordinator();
+            var fullRequest = CreateRequest(root, SnapshotDiffMode.None, enableTokenCompression: false);
+            var baseline = CreateAnalysisResult(root, "var version = 1;", true, false);
+            var fullPreparation = await coordinator.PrepareAsync(fullRequest, baseline, AnalyzerOptionsFactory.Create(fullRequest), root);
+            await coordinator.CommitSnapshotAsync(fullPreparation, root);
+
+            var reviewDirectory = OutputLayout.GetReviewDirectory(root);
+            File.WriteAllText(Path.Combine(reviewDirectory, OutputLayout.CompressionManifestFileName), "{}");
+            File.WriteAllText(Path.Combine(reviewDirectory, "00_compression-dictionary.txt"), "dictionary");
+
+            var diffRequest = CreateRequest(root, SnapshotDiffMode.AgainstPreviousOutput, enableTokenCompression: false);
+            var current = CreateAnalysisResult(root, "var version = 2;", false, true);
+            var preparation = await coordinator.PrepareAsync(diffRequest, current, AnalyzerOptionsFactory.Create(diffRequest), root);
+            var compression = await new OutputCompressionCoordinator().CompressAsync(preparation.ExportedMarkdownPaths, root, diffRequest);
+
+            Assert.False(compression.IsCompressed);
+            Assert.Equal(8, preparation.ExportedMarkdownPaths.Count);
+            Assert.Equal(4, preparation.ExportedMarkdownPaths.Count(path => path.StartsWith(OutputLayout.GetMarkdownDirectory(root), StringComparison.OrdinalIgnoreCase)));
+            Assert.False(OutputLayout.HasCompressionArtifacts(root));
+            Assert.False(File.Exists(Path.Combine(reviewDirectory, "00_compression-dictionary.txt")));
         } finally {
             DeleteDirectory(root);
         }

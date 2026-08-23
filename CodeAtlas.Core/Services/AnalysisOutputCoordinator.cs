@@ -5,7 +5,8 @@ using CodeAtlas.Core.Snapshot;
 namespace CodeAtlas.Core.Services;
 
 internal sealed class AnalysisOutputCoordinator {
-    public async Task<AnalysisOutputPreparation> PrepareAsync(AnalyzerRunRequest request, SolutionAnalysisResult analysisResult, AnalyzerOptions options, string outputDirectory, CancellationToken cancellationToken = default) {
+    public async Task<AnalysisOutputPreparation> PrepareAsync(AnalyzerRunRequest request, SolutionAnalysisResult analysisResult, AnalyzerOptions options, string outputDirectory,
+        CancellationToken cancellationToken = default) {
         MarkdownExporter.DeleteRedundantStandaloneGraphFiles(outputDirectory);
 
         var currentSnapshot = CodeAtlasSnapshotBuilder.Build(analysisResult, request.ProjectExportScope, request.IncludeReferencedProjects);
@@ -17,6 +18,7 @@ internal sealed class AnalysisOutputCoordinator {
 
         if (request.SnapshotDiffMode == SnapshotDiffMode.None) {
             exportedMarkdownPaths = await MarkdownExporter.ExportAsync(analysisResult, outputDirectory, options, ReviewExportContext.Create(null, false), cancellationToken);
+            GeneratedFileCleaner.DeleteDirectory(OutputLayout.GetDiffReviewDirectory(outputDirectory));
         } else {
             if (baselineSnapshot is null) {
                 if (request.RequireBaselineSnapshot) {
@@ -53,6 +55,7 @@ internal sealed class AnalysisOutputCoordinator {
     }
 
     private static bool ShouldExportFullMarkdown(AnalyzerRunRequest request, AnalyzerOptions options, string outputDirectory) => request.EnableTokenCompression
+        || (!request.EnableTokenCompression && OutputLayout.HasCompressionArtifacts(outputDirectory))
         || !MarkdownExporter.HasOutput(outputDirectory)
         || !MarkdownExporter.IsOutputConfigurationCurrent(outputDirectory, options);
 

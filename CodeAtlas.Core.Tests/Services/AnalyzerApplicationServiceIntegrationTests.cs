@@ -52,7 +52,7 @@ public sealed class AnalyzerApplicationServiceIntegrationTests {
             Assert.NotNull(result.ZipArchivePath);
             Assert.True(File.Exists(result.ZipArchivePath));
             using var archive = ZipFile.OpenRead(result.ZipArchivePath);
-            Assert.Contains(archive.Entries, entry => entry.FullName.StartsWith(OutputLayout.MarkdownDirectoryName + "/", StringComparison.Ordinal));
+            Assert.Contains(archive.Entries, entry => entry.FullName.StartsWith(OutputLayout.GetRelativeMarkdownDirectory() + "/", StringComparison.Ordinal));
             Assert.Contains(archive.Entries, entry => entry.FullName.StartsWith(OutputLayout.MetadataDirectoryName + "/", StringComparison.Ordinal));
             Assert.Contains("Analyzing...", logger.Information);
             Assert.Contains("Done.", logger.Information);

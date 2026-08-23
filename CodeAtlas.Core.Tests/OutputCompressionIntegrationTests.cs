@@ -15,8 +15,10 @@ public sealed class OutputCompressionIntegrationTests {
         var markdownDirectory = OutputLayout.GetMarkdownDirectory(root);
         Directory.CreateDirectory(markdownDirectory);
         var sourcePath = Path.Combine(markdownDirectory, "sample.md");
-        var repeatedSource = string.Join(Environment.NewLine, Enumerable.Range(0, 80).Select(index => $"public sealed class RepeatedService{index} {{ private readonly Company.Product.Contracts.IRepeatedDependency dependency; }}"));
-        await File.WriteAllTextAsync(sourcePath, $"# Compression integration{Environment.NewLine}```csharp{Environment.NewLine}{repeatedSource}{Environment.NewLine}```{Environment.NewLine}unchanged-tail", new UTF8Encoding(false));
+        var repeatedLines = Enumerable.Range(0, 80).Select(index => $"public sealed class RepeatedService{index} {{ private readonly Company.Product.Contracts.IRepeatedDependency dependency; }}");
+        var repeatedSource = string.Join(Environment.NewLine, repeatedLines);
+        var source = $"# Compression integration{Environment.NewLine}```csharp{Environment.NewLine}{repeatedSource}{Environment.NewLine}```{Environment.NewLine}unchanged-tail";
+        await File.WriteAllTextAsync(sourcePath, source, new UTF8Encoding(false));
         var request = new AnalyzerRunRequest {
             EnableTokenCompression = true,
             TargetModel = targetModel,
@@ -54,7 +56,7 @@ public sealed class OutputCompressionIntegrationTests {
             var readme = await File.ReadAllTextAsync(readmePath);
             Assert.Contains($"Target model: {modelId}", readme, StringComparison.Ordinal);
             Assert.Contains("Tokenizer: o200k_base (BPE)", readme, StringComparison.Ordinal);
-            Assert.Empty(Directory.EnumerateDirectories(root, $".{OutputLayout.CompressedDirectoryName}.*-*", SearchOption.TopDirectoryOnly));
+            Assert.Empty(Directory.EnumerateDirectories(root, $".{OutputLayout.ReviewDirectoryName}.*-*", SearchOption.TopDirectoryOnly));
         } finally {
             if (Directory.Exists(root)) {
                 Directory.Delete(root, true);
@@ -63,21 +65,23 @@ public sealed class OutputCompressionIntegrationTests {
     }
 
     [Fact]
-    public async Task CompressAsync_WhenDisabledPassesThroughSourcesAndRemovesStaleCompressedOutput() {
+    public async Task CompressAsync_WhenDisabledPassesThroughSourcesAndRemovesCompressionMetadata() {
         var root = CreateDirectory();
         try {
             var sourcePath = CreateMarkdown(root, "plain.md", "# Plain Markdown");
             var compressedDirectory = OutputLayout.GetCompressedDirectory(root);
             Directory.CreateDirectory(compressedDirectory);
-            await File.WriteAllTextAsync(Path.Combine(compressedDirectory, "stale.md"), "stale");
+            await WriteCompressionArtifactsAsync(compressedDirectory);
 
-            var result = await new OutputCompressionCoordinator().CompressAsync([sourcePath, sourcePath, Path.Combine(root, "missing.md")], root, new AnalyzerRunRequest { EnableTokenCompression = false });
+            string[] sourcePaths = [sourcePath, sourcePath, Path.Combine(root, "missing.md")];
+            var result = await new OutputCompressionCoordinator().CompressAsync(sourcePaths, root, new AnalyzerRunRequest { EnableTokenCompression = false });
 
             Assert.False(result.IsEnabled);
             Assert.False(result.IsCompressed);
             Assert.Equal(sourcePath, Assert.Single(result.ArchiveFilePaths));
             Assert.Empty(result.GeneratedArtifactPaths);
-            Assert.False(Directory.Exists(compressedDirectory));
+            Assert.True(Directory.Exists(compressedDirectory));
+            AssertCompressionArtifactsRemoved(compressedDirectory);
         } finally {
             DeleteDirectory(root);
         }
@@ -90,7 +94,7 @@ public sealed class OutputCompressionIntegrationTests {
             var sourcePath = CreateMarkdown(root, "plain.md", "# Plain Markdown without fenced code");
             var compressedDirectory = OutputLayout.GetCompressedDirectory(root);
             Directory.CreateDirectory(compressedDirectory);
-            await File.WriteAllTextAsync(Path.Combine(compressedDirectory, "stale.md"), "stale");
+            await WriteCompressionArtifactsAsync(compressedDirectory);
 
             var result = await new OutputCompressionCoordinator().CompressAsync([sourcePath], root, new AnalyzerRunRequest { EnableTokenCompression = true });
 
@@ -99,7 +103,8 @@ public sealed class OutputCompressionIntegrationTests {
             Assert.Equal(1, result.SourceFileCount);
             Assert.Equal(0, result.CSharpBlockCount);
             Assert.Equal(sourcePath, Assert.Single(result.ArchiveFilePaths));
-            Assert.False(Directory.Exists(compressedDirectory));
+            Assert.True(Directory.Exists(compressedDirectory));
+            AssertCompressionArtifactsRemoved(compressedDirectory);
         } finally {
             DeleteDirectory(root);
         }
@@ -109,7 +114,8 @@ public sealed class OutputCompressionIntegrationTests {
     public async Task CompressAsync_WhenSavingsThresholdIsNotMetKeepsOriginalArtifacts() {
         var root = CreateDirectory();
         try {
-            var repeatedSource = string.Join(Environment.NewLine, Enumerable.Range(0, 30).Select(index => $"public sealed class Service{index} {{ Company.Product.Contracts.ISharedDependency dependency; }}"));
+            var repeatedLines = Enumerable.Range(0, 30).Select(index => $"public sealed class Service{index} {{ Company.Product.Contracts.ISharedDependency dependency; }}");
+            var repeatedSource = string.Join(Environment.NewLine, repeatedLines);
             var sourcePath = CreateMarkdown(root, "threshold.md", $"```csharp{Environment.NewLine}{repeatedSource}{Environment.NewLine}```");
             var request = new AnalyzerRunRequest {
                 EnableTokenCompression = true,
@@ -129,7 +135,8 @@ public sealed class OutputCompressionIntegrationTests {
             Assert.Equal("o200k_base", result.TokenizerEncoding);
             Assert.Equal(sourcePath, Assert.Single(result.ArchiveFilePaths));
             Assert.Empty(result.GeneratedArtifactPaths);
-            Assert.False(Directory.Exists(OutputLayout.GetCompressedDirectory(root)));
+            Assert.True(Directory.Exists(OutputLayout.GetCompressedDirectory(root)));
+            Assert.False(OutputLayout.HasCompressionArtifacts(root));
         } finally {
             DeleteDirectory(root);
         }
@@ -147,10 +154,12 @@ public sealed class OutputCompressionIntegrationTests {
             using var cancellation = new CancellationTokenSource();
             cancellation.Cancel();
 
-            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => new OutputCompressionCoordinator().CompressAsync([sourcePath], root, new AnalyzerRunRequest { EnableTokenCompression = true }, cancellation.Token));
+            var request = new AnalyzerRunRequest { EnableTokenCompression = true };
+            Task<OutputCompressionResult> CompressAsync() => new OutputCompressionCoordinator().CompressAsync([sourcePath], root, request, cancellation.Token);
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(CompressAsync);
 
             Assert.Equal("previous", await File.ReadAllTextAsync(previousPath));
-            Assert.Empty(Directory.EnumerateDirectories(root, $".{OutputLayout.CompressedDirectoryName}.staging-*", SearchOption.TopDirectoryOnly));
+            Assert.Empty(Directory.EnumerateDirectories(root, $".{OutputLayout.ReviewDirectoryName}.staging-*", SearchOption.TopDirectoryOnly));
         } finally {
             DeleteDirectory(root);
         }
@@ -162,6 +171,18 @@ public sealed class OutputCompressionIntegrationTests {
         var path = Path.Combine(markdownDirectory, fileName);
         File.WriteAllText(path, content, new UTF8Encoding(false));
         return path;
+    }
+
+    private static async Task WriteCompressionArtifactsAsync(string directory) {
+        await File.WriteAllTextAsync(Path.Combine(directory, "00_README_TOKEN_COMPRESSION.md"), "readme");
+        await File.WriteAllTextAsync(Path.Combine(directory, "00_compression-dictionary.txt"), "dictionary");
+        await File.WriteAllTextAsync(Path.Combine(directory, OutputLayout.CompressionManifestFileName), "{}");
+    }
+
+    private static void AssertCompressionArtifactsRemoved(string directory) {
+        Assert.False(File.Exists(Path.Combine(directory, "00_README_TOKEN_COMPRESSION.md")));
+        Assert.False(File.Exists(Path.Combine(directory, "00_compression-dictionary.txt")));
+        Assert.False(File.Exists(Path.Combine(directory, OutputLayout.CompressionManifestFileName)));
     }
 
     private static string CreateDirectory() {

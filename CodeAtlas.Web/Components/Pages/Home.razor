@@ -8,6 +8,7 @@
 @inject SolutionProjectCatalog ProjectCatalog
 @inject LocalPathBrowserService PathBrowser
 @inject UserPreferencesService Preferences
+@inject OutputDirectoryOpener OutputDirectoryOpener
 @inject IWebHostEnvironment HostEnvironment
 
 <PageTitle>CodeAtlas — Local code analysis</PageTitle>
@@ -405,8 +406,9 @@
     {
         try
         {
-            if (!Directory.Exists(_model.OutputDirectory)) throw new DirectoryNotFoundException("出力先フォルダーがまだ存在しません。");
-            Process.Start(new ProcessStartInfo { FileName = _model.OutputDirectory, UseShellExecute = true });
+            _error = null;
+            OutputDirectoryOpener.Open(_model.OutputDirectory);
+            AddLog($"出力フォルダーを開きました: {Path.GetFullPath(_model.OutputDirectory)}");
         }
         catch (Exception ex) when (ex is IOException or InvalidOperationException or UnauthorizedAccessException)
         {

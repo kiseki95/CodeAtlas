@@ -118,10 +118,11 @@ public sealed class MarkdownStructureTests {
             using var cancellation = new CancellationTokenSource();
             cancellation.Cancel();
 
-            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => MarkdownExporter.ExportAsync(result, outputDirectory, CreateReviewOptions(), ReviewExportContext.Create(null, false), cancellation.Token));
+            Task<IReadOnlyList<string>> ExportAsync() => MarkdownExporter.ExportAsync(result, outputDirectory, CreateReviewOptions(), ReviewExportContext.Create(null, false), cancellation.Token);
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(ExportAsync);
 
             Assert.Equal("previous output", await File.ReadAllTextAsync(previousPath));
-            Assert.Empty(Directory.EnumerateDirectories(outputDirectory, $".{OutputLayout.MarkdownDirectoryName}.staging-*", SearchOption.TopDirectoryOnly));
+            Assert.Empty(Directory.EnumerateDirectories(OutputLayout.GetReviewDirectory(outputDirectory), $".{OutputLayout.MarkdownDirectoryName}.staging-*", SearchOption.TopDirectoryOnly));
         } finally {
             DeleteOutputDirectory(outputDirectory);
         }
